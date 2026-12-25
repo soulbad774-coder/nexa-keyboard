@@ -146,8 +146,10 @@ class NexaImeService : InputMethodService() {
 
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
-        main.removeCallbacks(backspaceLongPress)
-        main.removeCallbacks(repeatDelete)
+        if (!backspaceRepeating) {
+            main.removeCallbacks(backspaceLongPress)
+            main.removeCallbacks(repeatDelete)
+        }
         if (panelMode == "keyboard") main.post { updateSuggestions() }
     }
 
