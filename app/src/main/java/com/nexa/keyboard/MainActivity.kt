@@ -75,7 +75,7 @@ class MainActivity : Activity() {
         content.addView(fieldLabel("Keyboard theme"))
         val theme = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Light", "Dark", "Ocean", "iOS"))
-            setSelection(listOf("Light", "Dark", "Ocean").indexOf(prefs.getString("keyboard_theme", "Light")).coerceAtLeast(0))
+            setSelection(listOf("Light", "Dark", "Ocean", "iOS").indexOf(prefs.getString("keyboard_theme", "Light")).coerceAtLeast(0))
         }
         theme.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
