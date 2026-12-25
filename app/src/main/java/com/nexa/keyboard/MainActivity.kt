@@ -311,7 +311,7 @@ class MainActivity : Activity() {
         })
         content.addView(action("Clear learned words") {
             LocalLearning.clear(this)
-            Toast.makeText(this, "Learned word counts cleared", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "All local typing patterns cleared", Toast.LENGTH_SHORT).show()
         })
 
         content.addView(section("Current feature status"))
