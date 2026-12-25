@@ -42,6 +42,7 @@ class NexaImeService : InputMethodService() {
     private var panelMode = "keyboard"
     private var aiInputDraft = ""
     private var aiResultDraft = ""
+    private var aiSourceView: EditText? = null
     private var dragStartY = 0f
     private var dragStartHeight = 0
     private val suggestionViews = mutableListOf<TextView>()
@@ -77,8 +78,22 @@ class NexaImeService : InputMethodService() {
         currentHeight = prefs.getInt("keyboard_height", 290)
     }
 
+    override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        super.onStartInput(attribute, restarting)
+        main.removeCallbacks(backspaceLongPress)
+        main.removeCallbacks(repeatDelete)
+        backspaceRepeating = false
+        aiSourceView = null
+        aiInputDraft = ""
+        aiResultDraft = ""
+        panelMode = "keyboard"
+    }
+
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        main.removeCallbacks(backspaceLongPress)
+        main.removeCallbacks(repeatDelete)
+        backspaceRepeating = false
         val inputType = info?.inputType ?: InputType.TYPE_CLASS_TEXT
         val inputClass = inputType and InputType.TYPE_MASK_CLASS
         val variation = inputType and InputType.TYPE_MASK_VARIATION
@@ -119,6 +134,10 @@ class NexaImeService : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        main.removeCallbacks(backspaceLongPress)
+        main.removeCallbacks(repeatDelete)
+        backspaceRepeating = false
+        aiSourceView = null
         clipboardManager.removePrimaryClipChangedListener(clipboardListener)
         super.onFinishInputView(finishingInput)
     }
@@ -127,7 +146,9 @@ class NexaImeService : InputMethodService() {
 
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
-        main.post { updateSuggestions() }
+        main.removeCallbacks(backspaceLongPress)
+        main.removeCallbacks(repeatDelete)
+        if (panelMode == "keyboard") main.post { updateSuggestions() }
     }
 
     private fun buildKeyboard(): View {
@@ -546,6 +567,19 @@ class NexaImeService : InputMethodService() {
     }
     private fun openSettings() = showQuickSettings()
     private fun commit(value: String) {
+        main.removeCallbacks(backspaceLongPress)
+        main.removeCallbacks(repeatDelete)
+        backspaceRepeating = false
+        if (panelMode == "ai") {
+            val field = aiSourceView ?: return
+            val start = field.selectionStart.coerceIn(0, field.text.length)
+            val end = field.selectionEnd.coerceIn(0, field.text.length)
+            val from = minOf(start, end)
+            field.text.replace(from, maxOf(start, end), value)
+            field.setSelection((from + value.length).coerceAtMost(field.text.length))
+            aiInputDraft = field.text.toString()
+            return
+        }
         if (!privateField && value == " " && prefs.getBoolean("offline_autocorrect", true)) {
             val before = currentInputConnection?.getTextBeforeCursor(48, 0)?.toString().orEmpty()
             val lastWord = Regex("[A-Za-z']+$").find(before)?.value
@@ -573,6 +607,16 @@ class NexaImeService : InputMethodService() {
         main.post { updateSuggestions() }
     }
     private fun deleteOne() {
+        if (panelMode == "ai") {
+            val field = aiSourceView ?: return
+            val start = field.selectionStart.coerceIn(0, field.text.length)
+            val end = field.selectionEnd.coerceIn(0, field.text.length)
+            if (start != end) field.text.delete(minOf(start, end), maxOf(start, end))
+            else if (start > 0) field.text.delete(start - 1, start)
+            field.setSelection((minOf(start, end) - if (start == end && start > 0) 1 else 0).coerceAtLeast(0))
+            aiInputDraft = field.text.toString()
+            return
+        }
         val connection = currentInputConnection ?: return
         val selected = connection.getSelectedText(0)
         if (!selected.isNullOrEmpty()) connection.commitText("", 1) else connection.deleteSurroundingText(1, 0)
@@ -845,9 +889,20 @@ class NexaImeService : InputMethodService() {
         val tasks = listOf("Fix grammar","Rewrite naturally","Make concise","Professional tone","Friendly tone","Smart reply","Summarize","Translate to Hinglish")
         val task = android.widget.Spinner(this).apply { adapter = android.widget.ArrayAdapter(this@NexaImeService,android.R.layout.simple_spinner_dropdown_item,tasks) }
         val source = EditText(this).apply {
-            hint = "Type or select text"; minLines = 2; maxLines = 3; setText(aiInputDraft.ifBlank { currentInputConnection?.getSelectedText(0)?.toString().orEmpty() })
-            setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY); setBackgroundColor(if (darkTheme) Color.rgb(55,60,72) else Color.WHITE)
+            hint = "Type or select text"; minLines = 2; maxLines = 3
+            setText(aiInputDraft.ifBlank { currentInputConnection?.getSelectedText(0)?.toString().orEmpty() })
+            setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY)
+            setBackgroundColor(if (darkTheme) Color.rgb(55,60,72) else Color.WHITE)
+            showSoftInputOnFocus = false
+            setOnFocusChangeListener { _, hasFocus -> if (hasFocus) aiSourceView = this }
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { aiInputDraft = s?.toString().orEmpty() }
+                override fun afterTextChanged(s: Editable?) {}
+            })
         }
+        aiSourceView = source
+        source.requestFocus()
         val result = TextView(this).apply { text = aiResultDraft; textSize = 13f; setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY); setPadding(dp(4),dp(5),dp(4),dp(5)) }
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val generate = key("Generate",13f,true) {}
