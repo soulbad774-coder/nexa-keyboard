@@ -87,7 +87,7 @@ class NexaImeService : InputMethodService() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(4), dp(2), dp(4), dp(5))
-            setBackgroundColor(when (theme) { "Dark" -> Color.rgb(28, 31, 39); "Ocean" -> Color.rgb(205, 225, 235); else -> Color.rgb(218, 222, 230) })
+            setBackgroundColor(when (theme) { "Dark" -> Color.rgb(28, 31, 39); "Ocean" -> Color.rgb(205, 225, 235); "iOS" -> Color.rgb(218, 222, 232); else -> Color.rgb(218, 222, 230) })
             layoutParams = LinearLayout.LayoutParams(-1, dp(currentHeight))
         }
         val handle = TextView(this).apply {
