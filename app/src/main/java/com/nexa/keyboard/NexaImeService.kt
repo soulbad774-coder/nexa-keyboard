@@ -3,6 +3,12 @@ package com.nexa.keyboard
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.ClipDescription
+import android.net.Uri
+import android.os.Build
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputContentInfo
+import android.animation.ValueAnimator
 import android.graphics.Color
 import android.graphics.BitmapFactory
 import android.graphics.Typeface
@@ -47,6 +53,9 @@ class NexaImeService : InputMethodService() {
     private var privateField = false
     private var emojiMode = false
     private var emojiCategory = "Smileys"
+    private var emojiSubTab = "Emoji"
+    private var themeCategory = "Pink & Girly"
+    private var themeAnimator: ValueAnimator? = null
     private var emojiQuery = ""
     private var clipboardMode = false
     private var panelMode = "keyboard"
@@ -191,7 +200,9 @@ class NexaImeService : InputMethodService() {
 
     private fun buildKeyboard(): View {
         swipeKeyViews.clear()
+        themeAnimator?.cancel()
         val root = LinearLayout(this).apply {
+            isMotionEventSplittingEnabled = true
             orientation = LinearLayout.VERTICAL
             setPadding(dp(9), dp(2), dp(9), dp(7))
             setBackgroundColor(palette.background)
@@ -199,6 +210,7 @@ class NexaImeService : InputMethodService() {
             val alignment = when (prefs.getString("one_handed_mode", "Center")) { "Left" -> Gravity.LEFT or Gravity.CENTER_VERTICAL; "Right" -> Gravity.RIGHT or Gravity.CENTER_VERTICAL; else -> Gravity.CENTER }
             layoutParams = FrameLayout.LayoutParams(width, dp(if (panelMode == "ai" || panelMode == "translate" || emojiMode) maxOf(currentHeight, if (panelMode == "translate") 580 else 500) else currentHeight), alignment)
         }
+        applyThemeEffect(root)
         if (theme == "Gallery") {
             val uriText = prefs.getString("keyboard_theme_image_uri", null)
             if (!uriText.isNullOrBlank()) {
@@ -232,6 +244,7 @@ class NexaImeService : InputMethodService() {
         addUnifiedTopStrip(root)
         if (panelMode == "hub") { addInlineHubPanel(root); return root }
         if (panelMode == "settings") { addInlineSettingsPanel(root); return root }
+        if (panelMode == "theme_studio") { addThemeStudioPanel(root); return root }
         if (panelMode == "ai") { addInlineAiPanel(root); return root }
         if (panelMode == "translate") { addInlineTranslatePanel(root); return root }
         if (panelMode == "ai_setup") { addInlineAiSetupPanel(root); return root }
@@ -377,7 +390,7 @@ class NexaImeService : InputMethodService() {
 
     private fun addRows(root: LinearLayout, rows: List<String>, numeric: Boolean = false) {
         rows.forEach { chars ->
-            val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
+            val row = LinearLayout(this).apply { isMotionEventSplittingEnabled = true; gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
             chars.forEachIndexed { index, char ->
                 val mapped = mapLetter(char)
                 val value = if (!numeric && shifted && mapped.length == 1) mapped.uppercase() else mapped
@@ -787,8 +800,13 @@ class NexaImeService : InputMethodService() {
             android.content.res.ColorStateList.valueOf(if (darkTheme) Color.argb(55, 255, 255, 255) else Color.argb(45, 25, 35, 55)),
             GradientDrawable().apply {
             val actionKey = label == "?123" || label == "ABC" || label in listOf("Go", "Next", "Done", "↵", "➤", "⌕")
-            setColor(if (actionKey) palette.accent else if (special) palette.specialKey else palette.key)
-            cornerRadius = dp(if (actionKey || label.isBlank()) 25 else 7).toFloat()
+            val base = if (actionKey) palette.accent else if (special) palette.specialKey else palette.key
+            val opacity = prefs.getInt("key_opacity", if (theme.contains("Transparent") || theme.contains("Glass")) 55 else 100).coerceIn(0, 100)
+            setColor(Color.argb((Color.alpha(base) * opacity / 100f).toInt(), Color.red(base), Color.green(base), Color.blue(base)))
+            cornerRadius = dp(if (actionKey || label.isBlank() || prefs.getString("key_shape", "Rounded") == "Pill") 25 else 10).toFloat()
+            if (prefs.getString("key_shape", "Rounded") in listOf("Glass", "Bordered") || theme.contains("Transparent") || theme.contains("Glass")) {
+                setStroke(dp(1), if (darkTheme) Color.argb(145, 230, 238, 255) else Color.argb(165, 255, 255, 255))
+            }
             }, null
         )
         if (label == "?123" || label == "ABC" || label in listOf("Go", "Next", "Done", "↵", "➤", "⌕")) setTextColor(Color.WHITE)
@@ -900,7 +918,9 @@ class NexaImeService : InputMethodService() {
             }
         }
         val wasBreakState = toolbarBreakState
-        currentInputConnection?.commitText(value, 1)
+        val fontStyle = prefs.getString("unicode_font_style", "Normal") ?: "Normal"
+        val outgoing = if (value.any { it.isLetterOrDigit() } && !value.contains("\n")) UnicodeFontMapper.convert(value, fontStyle) else value
+        currentInputConnection?.commitText(outgoing, 1)
         if (value.contains("\n") || value.trimEnd().endsWith(".")) toolbarBreakState = true
         else if (value.any { it.isLetterOrDigit() }) toolbarBreakState = false
         main.post {
