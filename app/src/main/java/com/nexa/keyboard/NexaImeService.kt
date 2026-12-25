@@ -273,7 +273,7 @@ class NexaImeService : InputMethodService() {
         val sourceLanguage = prefs.getString("translation_source_language", "English") ?: "English"
         Toast.makeText(this, "Translating selected text…", Toast.LENGTH_SHORT).show()
         worker.execute {
-            val result = TranslationClient.translate(this, selected, sourceLanguage)
+            val result = TranslationClient.translate(this, selected, sourceLanguage, LocalLearning.topWords(this, 30))
             main.post {
                 if (!isInputViewShown) return@post
                 if (result.text != null) {
