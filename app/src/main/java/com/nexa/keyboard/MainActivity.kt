@@ -348,6 +348,7 @@ class MainActivity : Activity() {
             hint = "Paste or type text here"
             minLines = 4; maxLines = 8; gravity = Gravity.TOP
             setPadding(dp(10), dp(8), dp(10), dp(8))
+            setText(intent.getStringExtra("selected_text").orEmpty())
         }
         val output = EditText(this).apply {
             hint = "AI result will appear here"
@@ -361,14 +362,15 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this).apply { addView(panel) }
         val dialog = android.app.AlertDialog.Builder(this).setTitle("NEXA AI Writing Studio")
             .setView(scroll).setNegativeButton("Close", null)
-            .setNeutralButton("Copy result", null).setPositiveButton("Generate", null).create()
+            .setNeutralButton("Copy & return", null).setPositiveButton("Generate", null).create()
         dialog.setOnShowListener {
             dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
                 val value = output.text.toString()
                 if (value.isNotBlank()) {
                     val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("NEXA AI result", value))
-                    Toast.makeText(this, "Result copied", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Result copied. Return to the previous app and paste it.", Toast.LENGTH_LONG).show()
+                    finish()
                 }
             }
             dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
