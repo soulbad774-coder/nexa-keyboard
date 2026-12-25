@@ -6,12 +6,12 @@ One combined Android APK: local/offline typing foundation plus optional provider
 
 - Single combined APK build; one application variant.
 - Launchable app with IME enable/select instructions and a test field.
-- Basic English QWERTY keyboard, shift, symbols, backspace, editor action, emoji panel, clipboard paste and adjustable height.
-- Local clipboard history (up to 50 entries), captured only while the keyboard is visible, with sensitive-pattern filtering and a clear-history action.
+- Basic English QWERTY keyboard, shift, symbols, backspace, editor action, emoji panel, clipboard paste and adjustable height and width, plus left/center/right one-handed alignment.
+- Local clipboard history (up to 500 entries), search, pin/unpin and seven-day expiry for unpinned items; captured only while the keyboard is visible with sensitive-pattern filtering.
 - Light, Dark and Ocean keyboard themes selectable in settings.
 - Basic script-mapped Hindi Devanagari, Kashmiri Devanagari, Kashmiri Arabic, Urdu Arabic and Punjabi Gurmukhi key output; these are simple phonetic mappings, not standards-compliant full language keyboard layouts.
 - Optional double-space period insertion with sentence capitalization.
-- Optional provider-backed selected-text translation to Hinglish. The source language can be selected as English or Kashmiri. Only the provider's Hinglish result is inserted.
+- AI Writing Studio with provider-backed grammar correction, natural rewrite, concise rewrite, professional/friendly tone, smart reply, summary, Hinglish translation and custom prompt. Results can be copied; online consent and a configured provider are required.\n- Optional provider-backed selected-text translation to Hinglish. The source language can be selected as English or Kashmiri. Only the provider's Hinglish result is inserted.
 - Gemini and OpenAI-compatible providers (including compatible GPT/Grok endpoints) with configurable endpoint and model.
 - API key encrypted at rest using Android Keystore AES-GCM.
 - Online translation requires a separate user consent toggle and an explicit tap on Translate. Password/private fields are blocked.
@@ -21,7 +21,7 @@ One combined Android APK: local/offline typing foundation plus optional provider
 
 - Kashmiri translation quality depends on the selected remote model; it has not been validated by Kashmiri native speakers. There is no bundled verified Kashmiri offline model or dictionary.
 - Offline mode keeps keyboard typing functional but does not currently provide full offline English/Kashmiri translation.
-- No standards-compliant full multilingual keyboard layouts, predictive autocorrect engine, swipe typing, voice typing, full AI writing studio, floating/one-handed mode or bundled offline translation model yet.
+- No standards-compliant full multilingual keyboard layouts, predictive autocorrect engine, swipe typing, voice typing, voice typing, swipe typing, floating mode or bundled offline translation model yet.
 - Provider credentials are encrypted on-device, but any API key used by a client app can still be extracted by a sufficiently capable attacker from a compromised device/runtime. A private backend is safer for production.
 
 ## Build
