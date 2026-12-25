@@ -1291,6 +1291,15 @@ class NexaImeService : InputMethodService() {
         }
         fun action(label: String, onClick: () -> Unit) = panelButton(body, label, onClick)
         action("AI provider / model / API key") { showAiSetupPanel() }
+        action("🎨 Theme Studio • RGB / Pink / Transparent") { panelMode = "theme_studio"; refreshKeyboard() }
+        action("Stylish Fonts: " + (prefs.getString("unicode_font_style", "Normal") ?: "Normal")) {
+            val styles = UnicodeFontMapper.styles
+            val current = prefs.getString("unicode_font_style", "Normal") ?: "Normal"
+            val next = styles[(styles.indexOf(current).coerceAtLeast(0) + 1) % styles.size]
+            prefs.edit().putString("unicode_font_style", next).apply()
+            Toast.makeText(this, "Unicode font: $next", Toast.LENGTH_SHORT).show()
+            refreshKeyboard()
+        }
         action("Typing language: " + (prefs.getString("typing_layout", "English QWERTY") ?: "English QWERTY")) {
             val choices = arrayOf("English QWERTY","Hinglish (Roman)","Kashmiri (Roman)","Hindi Devanagari","Kashmiri Arabic","Kashmiri Devanagari","Urdu Arabic","Punjabi Gurmukhi")
             val current = prefs.getString("typing_layout","English QWERTY") ?: "English QWERTY"
