@@ -562,7 +562,7 @@ class MainActivity : Activity() {
                 val apiKey = key.text.toString().trim().ifBlank { SecretStore.read(this@MainActivity).orEmpty() }
                 isEnabled = false; status.text = "Loading models from $providerName…"
                 Thread {
-                    val result = fetchAvailableModels(providerName, apiKey)
+                    val result = fetchAvailableModels(providerName, apiKey, endpoint.text.toString())
                     Handler(Looper.getMainLooper()).post {
                         if (result.error == null) {
                             val previous = model.selectedItem?.toString() ?: savedModel
