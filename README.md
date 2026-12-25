@@ -7,6 +7,7 @@ One combined Android APK: local/offline typing foundation plus optional provider
 - Single combined APK build; one application variant.
 - Launchable app with IME enable/select instructions and a test field.
 - Basic English QWERTY keyboard, shift, symbols, backspace, editor action, emoji panel, clipboard paste and adjustable height and width, plus left/center/right one-handed alignment.
+- Offline starter language-pack manager with install/remove controls for bundled English (India) and Roman Hinglish suggestion dictionaries. Packs are local word lists, not translation models.
 - Local clipboard history (up to 500 entries), search, pin/unpin and seven-day expiry for unpinned items; captured only while the keyboard is visible with sensitive-pattern filtering.
 - Light, Dark and Ocean keyboard themes selectable in settings.
 - Basic script-mapped Hindi Devanagari, Kashmiri Devanagari, Kashmiri Arabic, Urdu Arabic and Punjabi Gurmukhi key output; these are simple phonetic mappings, not standards-compliant full language keyboard layouts.
