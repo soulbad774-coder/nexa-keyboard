@@ -72,6 +72,18 @@ class MainActivity : Activity() {
             override fun onStopTrackingTouch(s: SeekBar?) {}
         })
         content.addView(heightLabel); content.addView(seek)
+        content.addView(fieldLabel("Keyboard theme"))
+        val theme = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Light", "Dark", "Ocean"))
+            setSelection(listOf("Light", "Dark", "Ocean").indexOf(prefs.getString("keyboard_theme", "Light")).coerceAtLeast(0))
+        }
+        theme.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+            override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                prefs.edit().putString("keyboard_theme", listOf("Light", "Dark", "Ocean")[position]).apply()
+            }
+        }
+        content.addView(theme)
         content.addView(Switch(this).apply {
             text = "Show number row"; setTextColor(0xFF343946.toInt())
             isChecked = prefs.getBoolean("number_row", false)
