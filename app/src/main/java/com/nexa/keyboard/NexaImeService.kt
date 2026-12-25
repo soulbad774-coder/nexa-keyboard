@@ -576,7 +576,7 @@ class NexaImeService : InputMethodService() {
         if (recent.isNotEmpty() && emojiQuery.isBlank()) {
             val recentRow = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
             recent.forEach { emoji ->
-                recentRow.addView(key(emoji, 21f) { rememberEmoji(emoji); commit(emoji); emojiMode = false; refreshKeyboard() },
+                recentRow.addView(key(emoji, 21f) { targetInput = InputTarget.EXTERNAL_HOST; rememberEmoji(emoji); commit(emoji); emojiMode = false; refreshKeyboard() },
                     LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
             }
             root.addView(recentRow)
@@ -629,7 +629,7 @@ class NexaImeService : InputMethodService() {
         matches.chunked(8).take(5).forEach { group ->
             val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
             group.forEach { emoji ->
-                row.addView(key(emoji, 22f) { rememberEmoji(emoji); commit(emoji); emojiMode = false; refreshKeyboard() },
+                row.addView(key(emoji, 22f) { targetInput = InputTarget.EXTERNAL_HOST; rememberEmoji(emoji); commit(emoji); emojiMode = false; refreshKeyboard() },
                     LinearLayout.LayoutParams(0, dp(42), 1f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
             }
             grid.addView(row)
@@ -738,8 +738,14 @@ class NexaImeService : InputMethodService() {
                 if (contextPair.size == 2) LocalLearning.recordNextPair(this, contextPair, word, currentInputEditorInfo)
             }
         }
+        val wasBreakState = toolbarBreakState
         currentInputConnection?.commitText(value, 1)
-        main.post { updateSuggestions() }
+        if (value.contains("\n") || value.trimEnd().endsWith(".")) toolbarBreakState = true
+        else if (value.any { it.isLetterOrDigit() }) toolbarBreakState = false
+        main.post {
+            if (panelMode == "keyboard" && !emojiMode && !clipboardMode && wasBreakState != toolbarBreakState) refreshKeyboard()
+            else updateSuggestions()
+        }
     }
     private fun deleteOne() {
         if (targetInput == InputTarget.EMOJI_SEARCH) {
@@ -933,7 +939,7 @@ class NexaImeService : InputMethodService() {
 
     private fun addPanelHeader(root: LinearLayout, title: String) {
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        row.addView(key("‹", 25f, true) { panelMode = "keyboard"; refreshKeyboard() },
+        row.addView(key("‹", 25f, true) { panelMode = "keyboard"; targetInput = InputTarget.EXTERNAL_HOST; emojiSearchView = null; aiSourceView = null; refreshKeyboard() },
             LinearLayout.LayoutParams(dp(44), dp(42)))
         row.addView(TextView(this).apply { text = title; textSize = 16f; gravity = Gravity.CENTER_VERTICAL; setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY) },
             LinearLayout.LayoutParams(0, dp(42), 1f))
