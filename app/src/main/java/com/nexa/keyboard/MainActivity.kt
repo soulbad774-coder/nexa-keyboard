@@ -100,9 +100,12 @@ class MainActivity : Activity() {
         content.addView(endpoint)
         val model = editField("Model name", "gemini-2.0-flash")
         model.setText(prefs.getString("ai_model", "gemini-2.0-flash"))
+        var lastProviderPosition = provider.selectedItemPosition
         provider.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
             override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                if (position == lastProviderPosition) return
+                lastProviderPosition = position
                 if (position == 0) {
                     endpoint.setText("https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent")
                     model.setText("gemini-2.0-flash")
