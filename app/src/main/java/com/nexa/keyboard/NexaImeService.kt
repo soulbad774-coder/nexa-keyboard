@@ -15,6 +15,9 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.text.Editable
+import android.text.TextWatcher
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -28,6 +31,8 @@ class NexaImeService : InputMethodService() {
     private var symbols = false
     private var privateField = false
     private var emojiMode = false
+    private var emojiCategory = "Smileys"
+    private var emojiQuery = ""
     private var clipboardMode = false
     private var dragStartY = 0f
     private var dragStartHeight = 0
@@ -247,17 +252,66 @@ class NexaImeService : InputMethodService() {
     }
 
     private fun addEmojiPanel(root: LinearLayout) {
-        val emojis = listOf("😀","😂","🥹","😍","🥰","😊","😭","😎","🤔","🙏","❤️","💕","🔥","✨","👍","👏","🎉","💯","🌸","☀️","🌙","🤝","😴","😅")
-        emojis.chunked(8).forEach { group ->
+        val groups = linkedMapOf(
+            "Smileys" to listOf("😀","😃","😄","😁","😆","😅","😂","🤣","🥹","😊","😇","🙂","🙃","😉","😍","🥰","😘","😗","😙","😚","😋","😛","😜","🤪","😎","🥳","😭","😢","😡","🤔","🫡","🤗","🤫","😴","🤒","🤧"),
+            "People" to listOf("👋","🤚","🖐️","✋","🖖","👌","🤌","🤏","✌️","🤞","🫰","🤟","🤘","🤙","👈","👉","👆","👇","☝️","👍","👎","✊","👊","👏","🙌","👐","🤲","🙏","💪","🫶","🧑","👶"),
+            "Animals" to listOf("🐶","🐱","🐭","🐹","🐰","🦊","🐻","🐼","🐨","🐯","🦁","🐮","🐷","🐸","🐵","🙈","🐔","🐧","🐦","🦋","🐢","🐍","🐬","🐳","🦄","🐝","🦖","🐙"),
+            "Food" to listOf("🍏","🍎","🍐","🍊","🍋","🍌","🍉","🍇","🍓","🫐","🍒","🍑","🥭","🍍","🥥","🥑","🍕","🍔","🍟","🌭","🍿","🍩","🍪","🎂","🍫","☕","🧋"),
+            "Travel" to listOf("🚗","🚕","🚌","🚎","🏎️","🚓","🚑","🚒","🚲","🛵","✈️","🚀","🚁","🚢","⛵","🚆","🚉","🏠","🏡","🏖️","⛰️","🌋","🌍","🌙","⭐","☀️"),
+            "Symbols" to listOf("❤️","🧡","💛","💚","💙","💜","🖤","🤍","🤎","💔","💕","💞","💓","💗","💖","💘","💝","💟","🔥","✨","💯","💢","💤","🎉","🎊","✅","❌","⚡")
+        )
+        val search = EditText(this).apply {
+            hint = "Search emoji"
+            textSize = 14f
+            singleLine = true
+            setPadding(dp(12), 0, dp(12), 0)
+            setText(emojiQuery)
+            setBackgroundColor(if (darkTheme) Color.rgb(55, 60, 72) else Color.WHITE)
+            setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY)
+        }
+        root.addView(search, LinearLayout.LayoutParams(-1, dp(38)).apply { setMargins(dp(3), dp(2), dp(3), dp(3)) })
+        val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        groups.keys.forEach { category ->
+            tabs.addView(key(category.take(3), 11f, category == emojiCategory) {
+                emojiCategory = category
+                renderEmojiGrid(root, groups[category].orEmpty(), search.text.toString())
+                for (i in 0 until tabs.childCount) tabs.getChildAt(i).alpha = if (groups.keys.elementAt(i) == category) 1f else 0.65f
+            }, LinearLayout.LayoutParams(0, dp(30), 1f).apply { setMargins(dp(1), 0, dp(1), 0) })
+        }
+        root.addView(tabs)
+        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; tag = "emoji_grid" }
+        root.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
+        renderEmojiGrid(root, groups[emojiCategory].orEmpty(), emojiQuery)
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                emojiQuery = s?.toString().orEmpty()
+                val source = if (emojiQuery.isBlank()) groups[emojiCategory].orEmpty() else groups.values.flatten().distinct()
+                renderEmojiGrid(root, source, emojiQuery)
+            }
+            override fun afterTextChanged(s: Editable?) {}
+        })
+        root.addView(key("ABC  •  Back to keyboard", 13f, true) { emojiMode = false; emojiQuery = ""; refreshKeyboard() },
+            LinearLayout.LayoutParams(-1, dp(36)))
+    }
+
+    private fun renderEmojiGrid(root: LinearLayout, source: List<String>, query: String) {
+        val grid = root.findViewWithTag<LinearLayout>("emoji_grid") ?: return
+        grid.removeAllViews()
+        val matches = if (query.isBlank()) source else source.filter { it.contains(query) }
+        if (matches.isEmpty()) {
+            grid.addView(TextView(this).apply { text = "No matching emoji"; gravity = Gravity.CENTER; setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY) },
+                LinearLayout.LayoutParams(-1, dp(48)))
+            return
+        }
+        matches.chunked(8).take(5).forEach { group ->
             val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
             group.forEach { emoji ->
-                row.addView(key(emoji, 23f) { commit(emoji); emojiMode = false; refreshKeyboard() },
-                    LinearLayout.LayoutParams(0, dp(47), 1f).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
+                row.addView(key(emoji, 22f) { commit(emoji); emojiMode = false; refreshKeyboard() },
+                    LinearLayout.LayoutParams(0, dp(42), 1f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
             }
-            root.addView(row)
+            grid.addView(row)
         }
-        root.addView(key("ABC  •  Back to keyboard", 13f, true) { emojiMode = false; refreshKeyboard() },
-            LinearLayout.LayoutParams(-1, dp(40)))
     }
 
     private fun key(label: String, size: Float, special: Boolean = false, action: () -> Unit) = TextView(this).apply {
