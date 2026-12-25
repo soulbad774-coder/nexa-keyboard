@@ -155,10 +155,28 @@ class MainActivity : Activity() {
             prefs.edit().putString("typing_layout", layouts[layoutSpinner.selectedItemPosition]).apply()
             Toast.makeText(this, "Selected: " + layouts[layoutSpinner.selectedItemPosition], Toast.LENGTH_SHORT).show()
         })
+        content.addView(section("Offline starter language packs"))
         content.addView(TextView(this).apply {
-            text = "Offline language-model downloads are not bundled yet. Listed layouts work locally; downloadable translation packs are still in development."
+            text = "These small dictionaries are bundled in the APK and work without internet. Install or remove them here. They improve word suggestions only; they are not translation models or complete language packs."
             textSize = 12f; setTextColor(0xFF687080.toInt())
         })
+        LanguagePackManager.all().forEach { pack ->
+            content.addView(Switch(this).apply {
+                text = pack.title
+                setTextColor(0xFF343946.toInt())
+                isChecked = LanguagePackManager.isInstalled(this@MainActivity, pack.id)
+                setOnCheckedChangeListener { _, checked ->
+                    LanguagePackManager.setInstalled(this@MainActivity, pack.id, checked)
+                    Toast.makeText(this@MainActivity,
+                        if (checked) "${pack.title} installed for offline suggestions" else "${pack.title} removed",
+                        Toast.LENGTH_SHORT).show()
+                }
+            })
+            content.addView(TextView(this).apply {
+                text = pack.description
+                textSize = 12f; setTextColor(0xFF687080.toInt())
+            })
+        }
         content.addView(Switch(this).apply {
             text = "Basic offline autocorrect"
             setTextColor(0xFF343946.toInt())
