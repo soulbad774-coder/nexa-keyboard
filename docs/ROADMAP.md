@@ -27,7 +27,8 @@
 - [ ] Kashmiri-specific Unicode characters and native-speaker-validated data
 - [ ] Urdu, Arabic, Punjabi, Bengali, Marathi, Gujarati, Tamil, Telugu, Malayalam, French, Spanish, German and Russian packs
 - [ ] Modular offline dictionaries, transliteration and script conversion where reliable
-- [ ] Language selection and installed-pack management
+- [x] Basic offline starter-pack install/remove management for English (India) and Roman Hinglish word suggestions
+- [ ] Downloadable language packs with verified updates and full dictionary data
 
 ## Phase 3 — Typing intelligence
 
