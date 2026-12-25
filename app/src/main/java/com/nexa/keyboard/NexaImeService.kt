@@ -154,6 +154,7 @@ class NexaImeService : InputMethodService() {
                 }
             }
         }
+        if (prefs.getBoolean("cursor_controls", true) && !privateField) addCursorRow(root)
         addBottomRow(root)
         return root
     }
@@ -208,6 +209,27 @@ class NexaImeService : InputMethodService() {
         }
         row.addView(key("⌫", 18f, true) { deleteOne() },
             LinearLayout.LayoutParams(dp(43), dp(keyHeight)).apply { setMargins(dp(keyGap), dp(1), dp(keyGap), dp(1)) })
+        root.addView(row)
+    }
+
+    private fun addCursorRow(root: LinearLayout) {
+        val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
+        fun moveCursor(delta: Int, select: Boolean) {
+            val connection = currentInputConnection ?: return
+            val before = connection.getTextBeforeCursor(10000, 0)?.length ?: return
+            val after = connection.getTextAfterCursor(10000, 0)?.length ?: 0
+            val current = before.coerceIn(0, before + after)
+            val target = (current + delta).coerceIn(0, before + after)
+            connection.setSelection(if (select) current else target, target)
+        }
+        row.addView(key("◀", 16f, true) { moveCursor(-1, false) },
+            LinearLayout.LayoutParams(0, dp(27), 1f).apply { setMargins(dp(2), dp(1), dp(2), dp(1)) })
+        row.addView(key("Select ◀", 10f) { moveCursor(-1, true) },
+            LinearLayout.LayoutParams(0, dp(27), 1f).apply { setMargins(dp(2), dp(1), dp(2), dp(1)) })
+        row.addView(key("Select ▶", 10f) { moveCursor(1, true) },
+            LinearLayout.LayoutParams(0, dp(27), 1f).apply { setMargins(dp(2), dp(1), dp(2), dp(1)) })
+        row.addView(key("▶", 16f, true) { moveCursor(1, false) },
+            LinearLayout.LayoutParams(0, dp(27), 1f).apply { setMargins(dp(2), dp(1), dp(2), dp(1)) })
         root.addView(row)
     }
 
