@@ -387,6 +387,19 @@ class NexaImeService : InputMethodService() {
 
     private fun letterKey(letter: Char, label: String, size: Float, action: () -> Unit): TextView {
         val view = key(label, size, false, action)
+        val hint = when (letter.lowercaseChar()) {
+            'q' -> "1"; 'w' -> "2"; 'e' -> "3"; 'r' -> "4"; 't' -> "5"; 'y' -> "6"; 'u' -> "7"; 'i' -> "8"; 'o' -> "9"; 'p' -> "0"
+            'a' -> "@"; 's' -> "#"; 'd' -> "₹"; 'f' -> "&"; 'g' -> "-"; 'h' -> "+"; 'j' -> "("; 'k' -> ")"; 'l' -> "'"
+            'z' -> "*"; 'x' -> "′"; 'c' -> "'"; 'v' -> ":"; 'b' -> ";"; 'n' -> "!"; 'm' -> "?"
+            else -> ""
+        }
+        if (hint.isNotEmpty()) {
+            val styled = SpannableString("$label$hint")
+            styled.setSpan(RelativeSizeSpan(0.48f), label.length, styled.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            styled.setSpan(SuperscriptSpan(), label.length, styled.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            styled.setSpan(ForegroundColorSpan(if (darkTheme) Color.LTGRAY else Color.GRAY), label.length, styled.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            view.text = styled
+        }
         swipeKeyViews.add(letter.lowercaseChar() to view)
         view.setOnTouchListener { v, event ->
             when (event.action) {
