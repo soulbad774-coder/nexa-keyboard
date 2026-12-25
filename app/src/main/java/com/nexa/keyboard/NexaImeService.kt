@@ -67,13 +67,14 @@ class NexaImeService : InputMethodService() {
     private var spaceLastRawX = 0f
     private var spaceMoved = false
     private var backspaceRepeating = false
+    private var deleteRepeatCount = 0
     private val swipePath = StringBuilder()
     private val swipeKeyViews = mutableListOf<Pair<Char, View>>()
     private var swipeStartX = 0f
     private var swipeStartY = 0f
     private var swipeMoved = false
     private var swipeLastLetter = '\u0000'
-    private val repeatDelete = object : Runnable { override fun run() { if (backspaceRepeating) { deleteOne(); main.postDelayed(this, 48) } } }
+    private val repeatDelete = object : Runnable { override fun run() { if (backspaceRepeating) { deleteOne(); deleteRepeatCount++; main.postDelayed(this, (48 - (deleteRepeatCount / 5) * 4).coerceAtLeast(24).toLong()) } } }
     private val renderedKeyHeight get() = 48
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -107,6 +108,7 @@ class NexaImeService : InputMethodService() {
         aiInputDraft = ""
         aiResultDraft = ""
         panelMode = "keyboard"
+        toolbarBreakState = true
         targetInput = InputTarget.EXTERNAL_HOST
         emojiSearchView = null
     }
@@ -175,7 +177,14 @@ class NexaImeService : InputMethodService() {
             main.removeCallbacks(backspaceLongPress)
             main.removeCallbacks(repeatDelete)
         }
-        if (panelMode == "keyboard") main.post { updateSuggestions() }
+        if (panelMode == "keyboard") main.post {
+            val before = currentInputConnection?.getTextBeforeCursor(120, 0)?.toString().orEmpty()
+            val breakState = before.isBlank() || before.endsWith("\n") || before.trimEnd().endsWith(".")
+            if (breakState != toolbarBreakState) {
+                toolbarBreakState = breakState
+                refreshKeyboard()
+            } else updateSuggestions()
+        }
     }
 
     private fun buildKeyboard(): View {
@@ -365,7 +374,7 @@ class NexaImeService : InputMethodService() {
                     if (shifted && char.isLetter()) { shifted = false; refreshKeyboard() }
                 } else key(value, if (numeric) 19f else 19f) { commit(value) }
                 row.addView(keyView, LinearLayout.LayoutParams(0, dp(if (numeric) 40 else 48), 1f).apply {
-                    setMargins(if (index == 0) 0 else dp(3), dp(2), if (index == chars.lastIndex) 0 else dp(3), dp(2))
+                    setMargins(if (index == 0) 0 else dp(3), dp(3), if (index == chars.lastIndex) 0 else dp(3), dp(3))
                 })
             }
             root.addView(row)
@@ -383,7 +392,7 @@ class NexaImeService : InputMethodService() {
                 commit(value)
                 if (shifted && !capsLock) { shifted = false; refreshKeyboard() }
             }, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
-                setMargins(if (index == 0) dp(1) else dp(3), dp(2), dp(3), dp(2))
+                setMargins(if (index == 0) dp(1) else dp(3), dp(3), dp(3), dp(3))
             })
         }
         row.addView(View(this), LinearLayout.LayoutParams(0, 1, 0.5f))
@@ -394,7 +403,7 @@ class NexaImeService : InputMethodService() {
     private fun addLetterRow(root: LinearLayout, letters: String) {
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
         row.addView(key("⇧", 19f, true) { toggleShift() },
-            LinearLayout.LayoutParams(0, dp(48), 1.5f).apply { setMargins(0, dp(2), dp(3), dp(2)) })
+            LinearLayout.LayoutParams(0, dp(48), 1.5f).apply { setMargins(0, dp(3), dp(3), dp(3)) })
         letters.forEachIndexed { index, char ->
             val mapped = mapLetter(char)
             val value = if (shifted && mapped.length == 1) mapped.uppercase() else mapped
@@ -402,11 +411,11 @@ class NexaImeService : InputMethodService() {
                 commit(value)
                 if (shifted) { shifted = false; refreshKeyboard() }
             }, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
-                setMargins(dp(3), dp(2), dp(3), dp(2))
+                setMargins(dp(3), dp(3), dp(3), dp(3))
             })
         }
         row.addView(backspaceKey(),
-            LinearLayout.LayoutParams(0, dp(48), 1.5f).apply { setMargins(dp(3), dp(2), 0, dp(2)) })
+            LinearLayout.LayoutParams(0, dp(48), 1.5f).apply { setMargins(dp(3), dp(3), 0, dp(3)) })
         root.addView(row)
     }
 
@@ -429,6 +438,7 @@ class NexaImeService : InputMethodService() {
                     main.removeCallbacks(backspaceLongPress)
                     main.removeCallbacks(repeatDelete)
                     backspaceRepeating = false
+                    deleteRepeatCount = 0
                     main.postDelayed(backspaceLongPress, 380)
                     true
                 }
@@ -722,16 +732,22 @@ class NexaImeService : InputMethodService() {
         contentDescription = when (label) {
             "⌫" -> "Backspace"; "⇧" -> "Shift"; "?123" -> "Symbols"; "↵" -> "Enter"; else -> label
         }
-        background = GradientDrawable().apply {
+        background = android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(if (darkTheme) Color.argb(55, 255, 255, 255) else Color.argb(45, 25, 35, 55)),
+            GradientDrawable().apply {
             val actionKey = label == "?123" || label == "ABC" || label in listOf("Go", "Next", "Done", "↵", "➤", "⌕")
             setColor(if (actionKey) palette.accent else if (special) palette.specialKey else palette.key)
             cornerRadius = dp(if (actionKey || label.isBlank()) 25 else 7).toFloat()
-        }
+            }, null
+        )
         if (label == "?123" || label == "ABC" || label in listOf("Go", "Next", "Done", "↵", "➤", "⌕")) setTextColor(Color.WHITE)
         isHapticFeedbackEnabled = true
         setOnClickListener {
             if (prefs.getBoolean("key_haptics", true)) performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
             if (prefs.getBoolean("key_sounds", false)) playSoundEffect(android.view.SoundEffectConstants.CLICK)
+            animate().scaleX(0.97f).scaleY(0.97f).setDuration(55).withEndAction {
+                animate().scaleX(1f).scaleY(1f).setDuration(95).start()
+            }.start()
             action()
         }
     }
