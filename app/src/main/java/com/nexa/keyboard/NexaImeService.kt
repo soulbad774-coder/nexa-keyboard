@@ -382,7 +382,11 @@ class NexaImeService : InputMethodService() {
             cornerRadius = dp(7).toFloat()
         }
         isHapticFeedbackEnabled = true
-        setOnClickListener { if (prefs.getBoolean("key_haptics", true)) performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); action() }
+        setOnClickListener {
+            if (prefs.getBoolean("key_haptics", true)) performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+            if (prefs.getBoolean("key_sounds", false)) playSoundEffect(android.view.SoundEffectConstants.CLICK)
+            action()
+        }
     }
 
     private fun mapLetter(letter: Char): String {
