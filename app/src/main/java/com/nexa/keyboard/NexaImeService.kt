@@ -385,48 +385,67 @@ class NexaImeService : InputMethodService() {
         }
     }
 
-    private fun letterKey(letter: Char, label: String, size: Float, action: () -> Unit): TextView {
-        val view = key(label, size, false, action)
+    private fun letterKey(letter: Char, label: String, size: Float, action: () -> Unit): View {
+        val keyView = key(label, size, false, action)
         val hint = when (letter.lowercaseChar()) {
             'q' -> "1"; 'w' -> "2"; 'e' -> "3"; 'r' -> "4"; 't' -> "5"; 'y' -> "6"; 'u' -> "7"; 'i' -> "8"; 'o' -> "9"; 'p' -> "0"
             'a' -> "@"; 's' -> "#"; 'd' -> "₹"; 'f' -> "&"; 'g' -> "-"; 'h' -> "+"; 'j' -> "("; 'k' -> ")"; 'l' -> "'"
             'z' -> "*"; 'x' -> "′"; 'c' -> "'"; 'v' -> ":"; 'b' -> ";"; 'n' -> "!"; 'm' -> "?"
             else -> ""
         }
-        if (hint.isNotEmpty()) {
-            val styled = SpannableString("$label$hint")
-            styled.setSpan(RelativeSizeSpan(0.48f), label.length, styled.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            styled.setSpan(SuperscriptSpan(), label.length, styled.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            styled.setSpan(ForegroundColorSpan(if (darkTheme) Color.LTGRAY else Color.GRAY), label.length, styled.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            view.text = styled
-        }
-        swipeKeyViews.add(letter.lowercaseChar() to view)
-        view.setOnTouchListener { v, event ->
+        val frame = FrameLayout(this)
+        frame.addView(keyView, FrameLayout.LayoutParams(-1, -1))
+        if (hint.isNotEmpty()) frame.addView(TextView(this).apply {
+            text = hint
+            textSize = 9.5f
+            alpha = 0.49f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+            gravity = Gravity.TOP or Gravity.END
+            setTextColor(if (darkTheme) Color.rgb(220, 224, 232) else Color.rgb(92, 99, 110))
+            setPadding(0, dp(3), dp(4), 0)
+            isClickable = false
+            isFocusable = false
+        }, FrameLayout.LayoutParams(-1, -1))
+        swipeKeyViews.add(letter.lowercaseChar() to frame)
+        frame.setOnTouchListener { _, event ->
             when (event.action) {
-                MotionEvent.ACTION_DOWN -> { swipePath.clear(); swipePath.append(letter.lowercaseChar()); swipeStartX = event.rawX; swipeStartY = event.rawY; swipeMoved = false; swipeLastLetter = letter.lowercaseChar(); true }
+                MotionEvent.ACTION_DOWN -> {
+                    swipePath.clear(); swipePath.append(letter.lowercaseChar())
+                    swipeStartX = event.rawX; swipeStartY = event.rawY
+                    swipeMoved = false; swipeLastLetter = letter.lowercaseChar(); true
+                }
                 MotionEvent.ACTION_MOVE -> {
                     if (abs(event.rawX - swipeStartX) + abs(event.rawY - swipeStartY) > dp(18)) swipeMoved = true
                     if (swipeMoved) {
-                        val nearest = swipeKeyViews.minByOrNull { (_, keyView) ->
-                            val loc = IntArray(2); keyView.getLocationOnScreen(loc)
-                            val dx = loc[0] + keyView.width / 2f - event.rawX
-                            val dy = loc[1] + keyView.height / 2f - event.rawY
+                        val nearest = swipeKeyViews.minByOrNull { (_, item) ->
+                            val loc = IntArray(2); item.getLocationOnScreen(loc)
+                            val dx = loc[0] + item.width / 2f - event.rawX
+                            val dy = loc[1] + item.height / 2f - event.rawY
                             dx * dx + dy * dy
                         }
                         if (nearest != null) {
                             val loc = IntArray(2); nearest.second.getLocationOnScreen(loc)
                             val distance = kotlin.math.hypot(loc[0] + nearest.second.width / 2f - event.rawX, loc[1] + nearest.second.height / 2f - event.rawY)
-                            if (distance < dp(46) && nearest.first != swipeLastLetter) { swipePath.append(nearest.first); swipeLastLetter = nearest.first }
+                            if (distance < dp(46) && nearest.first != swipeLastLetter) {
+                                swipePath.append(nearest.first); swipeLastLetter = nearest.first
+                            }
                         }
                     }
                     true
                 }
-                MotionEvent.ACTION_UP -> { if (prefs.getBoolean("glide_typing", true) && swipeMoved && swipePath.length >= 3) { val word = decodeGlide(swipePath.toString()); if (word != null) { commit(word); commit(" ") } else Toast.makeText(this, "No matching glide word. Try again.", Toast.LENGTH_SHORT).show() } else action(); true }
+                MotionEvent.ACTION_UP -> {
+                    if (prefs.getBoolean("glide_typing", true) && swipeMoved && swipePath.length >= 3) {
+                        val word = decodeGlide(swipePath.toString())
+                        if (word != null) { commit(word); commit(" ") }
+                        else Toast.makeText(this, "No matching glide word. Try again.", Toast.LENGTH_SHORT).show()
+                    } else if (!swipeMoved) keyView.performClick()
+                    true
+                }
                 MotionEvent.ACTION_CANCEL -> { swipePath.clear(); true }
                 else -> true
             }
         }
-        return view
+        return frame
     }
 
     private fun decodeGlide(path: String): String? {
