@@ -434,31 +434,55 @@ class NexaImeService : InputMethodService() {
         root.addView(TextView(this).apply {
             text = "Clipboard history • saved on this device"
             textSize = 13f; gravity = Gravity.CENTER; setTextColor(Color.rgb(75, 84, 99))
-        }, LinearLayout.LayoutParams(-1, dp(28)))
-        val entries = ClipboardHistory.all(this)
-        if (entries.isEmpty()) {
-            root.addView(TextView(this).apply {
-                text = "No clipboard items yet. Copy text while NEXA is open."
-                gravity = Gravity.CENTER; textSize = 13f; setTextColor(Color.DKGRAY)
-            }, LinearLayout.LayoutParams(-1, dp(70)))
-        } else {
-            entries.take(5).forEach { item ->
-                val preview = if (item.length > 42) item.take(42) + "…" else item
-                root.addView(key(preview, 13f) {
+        }, LinearLayout.LayoutParams(-1, dp(26)))
+        val search = EditText(this).apply {
+            hint = "Search clipboard history"
+            textSize = 13f
+            setSingleLine(true)
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            setBackgroundColor(if (darkTheme) Color.rgb(55, 60, 72) else Color.WHITE)
+            setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY)
+        }
+        root.addView(search, LinearLayout.LayoutParams(-1, dp(38)).apply {
+            setMargins(dp(3), dp(2), dp(3), dp(3))
+        })
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
+        fun render(query: String) {
+            list.removeAllViews()
+            val entries = ClipboardHistory.all(this).filter { it.contains(query.trim(), ignoreCase = true) }
+            if (entries.isEmpty()) {
+                list.addView(TextView(this).apply {
+                    text = if (query.isBlank()) "No clipboard items yet. Copy text while NEXA is open." else "No matching clipboard items"
+                    gravity = Gravity.CENTER; textSize = 12f; setTextColor(Color.DKGRAY)
+                }, LinearLayout.LayoutParams(-1, dp(54)))
+                return
+            }
+            entries.take(6).forEach { item ->
+                val preview = if (item.length > 46) item.take(46) + "…" else item
+                list.addView(key(preview, 12f) {
                     currentInputConnection?.commitText(item, 1)
                     clipboardMode = false
                     refreshKeyboard()
-                }, LinearLayout.LayoutParams(-1, dp(34)).apply { setMargins(dp(2), dp(1), dp(2), dp(1)) })
+                }, LinearLayout.LayoutParams(-1, dp(32)).apply {
+                    setMargins(dp(2), dp(1), dp(2), dp(1))
+                })
             }
         }
+        render("")
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { render(s?.toString().orEmpty()) }
+            override fun afterTextChanged(s: Editable?) {}
+        })
         root.addView(key("Clear history", 12f, true) {
             ClipboardHistory.clear(this)
-            refreshKeyboard()
-        }, LinearLayout.LayoutParams(-1, dp(32)))
+            render(search.text.toString())
+        }, LinearLayout.LayoutParams(-1, dp(30)))
         root.addView(key("ABC • Back to keyboard", 12f, true) {
             clipboardMode = false
             refreshKeyboard()
-        }, LinearLayout.LayoutParams(-1, dp(32)))
+        }, LinearLayout.LayoutParams(-1, dp(30)))
     }
 
     private fun translateSelection() {
