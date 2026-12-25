@@ -170,6 +170,7 @@ class NexaImeService : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        themeAnimator?.cancel()
         main.removeCallbacks(backspaceLongPress)
         main.removeCallbacks(repeatDelete)
         backspaceRepeating = false
@@ -1303,6 +1304,7 @@ class NexaImeService : InputMethodService() {
             addLetterRow(root, "zxcvbnm")
         }
         addBottomRow(root)
+        installNearestKeyFallback(root)
     }
 
     private fun addInlineTranslatePanel(root: LinearLayout) {
