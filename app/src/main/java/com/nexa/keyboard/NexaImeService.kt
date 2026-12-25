@@ -567,7 +567,13 @@ class NexaImeService : InputMethodService() {
         else commit("\n")
     }
     private fun showAiInfo() {
-        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("open_section", "ai"))
+        val selected = currentInputConnection?.getSelectedText(0)?.toString().orEmpty().take(12000)
+        startActivity(
+            Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra("open_section", "ai")
+                .putExtra("selected_text", selected)
+        )
     }
 
     override fun onDestroy() {
