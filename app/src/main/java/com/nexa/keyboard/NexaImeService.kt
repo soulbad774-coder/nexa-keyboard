@@ -701,8 +701,6 @@ class NexaImeService : InputMethodService() {
             field.text.replace(from, maxOf(start, end), value)
             field.setSelection((from + value.length).coerceAtMost(field.text.length))
             emojiQuery = field.text.toString()
-            val groups = listOf("😀","😃","😄","😁","😆","😅","😂","🤣","🥹","😊","😇","🙂","🙃","😉","😍","🥰","😘","😭","😢","😡","🤔","😎","🙏","👍","👎","👏","🔥","✨","🎉","❤️","🐶","🐱","🦊","🐼","🍕","🍔","☕","✈️","🚗","🌙","⭐","☀️")
-            (inputView as? LinearLayout)?.let { renderEmojiGrid(it, groups, emojiQuery) }
             return
         }
         if (panelMode == "ai") {
