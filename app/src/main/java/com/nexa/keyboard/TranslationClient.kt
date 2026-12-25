@@ -149,16 +149,23 @@ fun write(context: Context, instruction: String, source: String): TranslationCli
 }
 
 /** Fetches models actually exposed to this API key. */
-fun fetchAvailableModels(provider: String, apiKey: String): TranslationClient.Result {
+fun fetchAvailableModels(provider: String, apiKey: String, endpointInput: String = ""): TranslationClient.Result {
     val key = apiKey.trim().ifBlank { return TranslationClient.Result(error = "Paste your API key first.") }
-    val isGemini = provider == "Gemini"
-    val url = when (provider) {
-        "Gemini" -> "https://generativelanguage.googleapis.com/v1beta/models?key=" + URLEncoder.encode(key, "UTF-8")
-        "OpenAI" -> "https://api.openai.com/v1/models"
-        "OpenRouter" -> "https://openrouter.ai/api/v1/models"
-        "Groq" -> "https://api.groq.com/openai/v1/models"
-        "Grok" -> "https://api.x.ai/v1/models"
-        else -> return TranslationClient.Result(error = "Custom providers need a compatible /models endpoint configured.")
+    val endpoint = AiConfigStore.normalizeEndpoint(endpointInput)
+    val isGemini = provider == "Gemini" || endpoint.contains(":generateContent", ignoreCase = true)
+    val url = when {
+        isGemini -> "https://generativelanguage.googleapis.com/v1beta/models?key=" + URLEncoder.encode(key, "UTF-8")
+        provider == "OpenAI" -> "https://api.openai.com/v1/models"
+        provider == "OpenRouter" -> "https://openrouter.ai/api/v1/models"
+        provider == "Groq" -> "https://api.groq.com/openai/v1/models"
+        provider == "Grok" -> "https://api.x.ai/v1/models"
+        provider == "Custom OpenAI-compatible" -> {
+            if (endpoint.isBlank()) return TranslationClient.Result(error = "Enter a custom HTTPS endpoint first.")
+            endpoint.replace(Regex("/chat/completions/?$"), "/models")
+                .replace(Regex("/completions/?$"), "/models")
+                .let { if (it.endsWith("/models")) it else it.trimEnd('/') + "/models" }
+        }
+        else -> return TranslationClient.Result(error = "Choose a supported provider.")
     }
     return try {
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
