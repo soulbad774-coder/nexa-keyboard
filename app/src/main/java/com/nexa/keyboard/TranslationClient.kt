@@ -75,3 +75,52 @@ object TranslationClient {
         }
     }
 }
+
+
+/** Provider-backed writing actions. Requires the same explicit online consent as translation. */
+fun write(context: Context, instruction: String, source: String): Result {
+    val prefs = context.getSharedPreferences("nexa_settings", Context.MODE_PRIVATE)
+    if (!prefs.getBoolean("online_translation_consent", false))
+        return Result(error = "Online AI is off. Enable the consent switch in NEXA settings first.")
+    val key = SecretStore.read(context)?.takeIf { it.isNotBlank() }
+        ?: return Result(error = "Add an API key in NEXA settings first.")
+    val provider = prefs.getString("ai_provider", "Gemini") ?: "Gemini"
+    val model = prefs.getString("ai_model", if (provider == "Gemini") "gemini-2.0-flash" else "gpt-4o-mini") ?: "gemini-2.0-flash"
+    val endpoint = prefs.getString("ai_endpoint", "")?.trim().orEmpty()
+    if (endpoint.isBlank()) return Result(error = "Add the provider endpoint in NEXA settings.")
+    val prompt = "You are NEXA Writing Assistant. Follow this task exactly: $instruction. " +
+        "Return only the finished text, with no prefatory explanation or markdown fences unless the task asks for formatting. " +
+        "Preserve the user's intended meaning, names and facts. Text:\\n$source"
+    return try {
+        val isGemini = provider == "Gemini"
+        val urlText = if (isGemini) {
+            val base = endpoint.replace("{model}", model)
+            (if (base.contains("?")) "$base&key=" else "$base?key=") + URLEncoder.encode(key, "UTF-8")
+        } else endpoint
+        val connection = (URL(urlText).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"; connectTimeout = 15000; readTimeout = 45000; doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            if (!isGemini) setRequestProperty("Authorization", "Bearer $key")
+        }
+        val body = if (isGemini) JSONObject().put("contents", JSONArray().put(
+            JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))
+        )).toString() else JSONObject().put("model", model)
+            .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
+            .put("temperature", 0.3).toString()
+        connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+        val status = connection.responseCode
+        val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+        val response = stream.bufferedReader().use { it.readText() }
+        connection.disconnect()
+        if (status !in 200..299) Result(error = if (status == 429) "AI rate limit reached (429). Check provider usage or billing." else "Provider error ($status). Check endpoint, model and API key.")
+        else {
+            val json = JSONObject(response)
+            val output = if (isGemini) json.getJSONArray("candidates").getJSONObject(0)
+                .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text")
+            else json.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
+            output.trim().takeIf { it.isNotBlank() }?.let { Result(text = it) } ?: Result(error = "The provider returned an empty response.")
+        }
+    } catch (_: Exception) {
+        Result(error = "AI request failed. Check your internet, endpoint, API key and model.")
+    }
+}
