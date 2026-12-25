@@ -38,6 +38,10 @@ import kotlin.math.roundToInt
 class NexaImeService : InputMethodService() {
     private var currentHeight = 330
     private var shifted = false
+    private var capsLock = false
+    private var lastShiftTapAt = 0L
+    private var backspaceSwipeStartX = 0f
+    private var backspaceWordSwipe = false
     private var symbols = false
     private var privateField = false
     private var emojiMode = false
@@ -125,6 +129,7 @@ class NexaImeService : InputMethodService() {
              variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD) ||
             ((info?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
         shifted = (inputType and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) != 0
+        capsLock = false
         emojiMode = false
         clipboardMode = false
         symbols = false
@@ -376,7 +381,7 @@ class NexaImeService : InputMethodService() {
             val value = if (shifted && mapped.length == 1) mapped.uppercase() else mapped
             row.addView(letterKey(char, value, 22f) {
                 commit(value)
-                if (shifted) { shifted = false; refreshKeyboard() }
+                if (shifted && !capsLock) { shifted = false; refreshKeyboard() }
             }, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
                 setMargins(if (index == 0) dp(1) else dp(3), dp(2), dp(3), dp(2))
             })
@@ -388,7 +393,7 @@ class NexaImeService : InputMethodService() {
     /** Bottom letter row: 15/10/10/10/10/10/10/10/15 percent. */
     private fun addLetterRow(root: LinearLayout, letters: String) {
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
-        row.addView(key("⇧", 19f, true) { shifted = !shifted; refreshKeyboard() },
+        row.addView(key("⇧", 19f, true) { toggleShift() },
             LinearLayout.LayoutParams(0, dp(48), 1.5f).apply { setMargins(0, dp(2), dp(3), dp(2)) })
         letters.forEachIndexed { index, char ->
             val mapped = mapLetter(char)
@@ -419,17 +424,29 @@ class NexaImeService : InputMethodService() {
         setOnTouchListener { v, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
+                    backspaceSwipeStartX = event.rawX
+                    backspaceWordSwipe = false
                     main.removeCallbacks(backspaceLongPress)
                     main.removeCallbacks(repeatDelete)
                     backspaceRepeating = false
                     main.postDelayed(backspaceLongPress, 380)
                     true
                 }
+                MotionEvent.ACTION_MOVE -> {
+                    if (backspaceSwipeStartX - event.rawX > dp(34)) {
+                        backspaceWordSwipe = true
+                        main.removeCallbacks(backspaceLongPress)
+                        main.removeCallbacks(repeatDelete)
+                    }
+                    true
+                }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     main.removeCallbacks(backspaceLongPress)
                     main.removeCallbacks(repeatDelete)
-                    if (!backspaceRepeating) deleteOne()
+                    if (event.action == MotionEvent.ACTION_UP && backspaceWordSwipe) deleteWord()
+                    else if (!backspaceRepeating) deleteOne()
                     backspaceRepeating = false
+                    backspaceWordSwipe = false
                     true
                 }
                 else -> true
@@ -658,16 +675,32 @@ class NexaImeService : InputMethodService() {
         val grid = root.findViewWithTag<LinearLayout>("emoji_grid") ?: return
         grid.removeAllViews()
         val emojiNames = mapOf(
-            "😀" to "grinning happy smile", "😂" to "laugh tears funny", "🥹" to "touched emotional", "😍" to "love heart eyes",
-            "🥰" to "love hearts", "😭" to "cry sad tears", "😎" to "cool sunglasses", "🤔" to "think thinking",
-            "🙏" to "pray thanks please", "👍" to "like good yes", "👎" to "dislike no", "👏" to "clap applause",
-            "🔥" to "fire hot", "✨" to "sparkle shine", "🎉" to "party celebration", "❤️" to "red heart love",
-            "🐶" to "dog puppy", "🐱" to "cat kitten", "🦊" to "fox", "🐼" to "panda",
-            "🍕" to "pizza food", "🍔" to "burger food", "☕" to "coffee", "✈️" to "airplane travel",
-            "🚗" to "car vehicle", "🌙" to "moon night", "⭐" to "star", "☀️" to "sun sunny"
+            "😀" to "grinning happy smile hansna khush", "😂" to "laugh tears funny hansna lol",
+            "🥹" to "touched emotional grateful shukriya", "😍" to "love heart eyes pyar dil",
+            "🥰" to "love hearts pyar dil", "😭" to "cry sad tears rona dukhi",
+            "😎" to "cool sunglasses swag", "🤔" to "think thinking soch",
+            "🙏" to "pray thanks please namaste shukriya dhanyavaad", "👍" to "like good yes ok sahi",
+            "👎" to "dislike no galat", "👏" to "clap applause wah",
+            "🔥" to "fire hot aag lit", "✨" to "sparkle shine chamak",
+            "🎉" to "party celebration mubarak", "❤️" to "red heart love dil pyar mohabbat",
+            "🐶" to "dog puppy kutta", "🐱" to "cat kitten billi", "🦊" to "fox", "🐼" to "panda",
+            "🍕" to "pizza food", "🍔" to "burger food", "☕" to "coffee chai", "✈️" to "airplane travel",
+            "🚗" to "car vehicle gaadi", "🌙" to "moon night chand", "⭐" to "star sitara", "☀️" to "sun sunny",
+            "😡" to "angry gussa mad", "😤" to "angry gussa", "😢" to "sad cry rona",
+            "🙌" to "celebrate hands yay", "👌" to "ok perfect sahi", "🤝" to "deal handshake",
+            "💔" to "broken heart sad dil", "💯" to "hundred perfect sahi"
         )
         val q = query.trim().lowercase()
-        val matches = if (q.isBlank()) source else source.filter { it.contains(q) || emojiNames[it]?.contains(q) == true }
+        val matches = if (q.isBlank()) source.distinct() else source.distinct().mapNotNull { emoji ->
+            val terms = emojiNames[emoji].orEmpty().lowercase().split(Regex("\\s+"))
+            val score = when {
+                terms.any { it == q } -> 100
+                terms.any { it.startsWith(q) } -> 80
+                emojiNames[emoji].orEmpty().contains(q) -> 60
+                else -> 0
+            }
+            if (score > 0) emoji to score else null
+        }.sortedByDescending { it.second }.map { it.first }
         if (matches.isEmpty()) {
             grid.addView(TextView(this).apply { text = "No matching emoji"; gravity = Gravity.CENTER; setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY) },
                 LinearLayout.LayoutParams(-1, dp(48)))
@@ -834,6 +867,30 @@ class NexaImeService : InputMethodService() {
         val connection = currentInputConnection ?: return
         val selected = connection.getSelectedText(0)
         if (!selected.isNullOrEmpty()) connection.commitText("", 1) else connection.deleteSurroundingText(1, 0)
+    }
+
+    private fun deleteWord() {
+        if (targetInput != InputTarget.EXTERNAL_HOST) {
+            repeat(12) { deleteOne() }
+            return
+        }
+        val connection = currentInputConnection ?: return
+        val before = connection.getTextBeforeCursor(120, 0)?.toString().orEmpty()
+        val count = Regex("\\s*[^\\s]+\\s*$").find(before)?.value?.length ?: 0
+        if (count > 0) connection.deleteSurroundingText(count, 0) else deleteOne()
+    }
+
+    private fun toggleShift() {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastShiftTapAt in 0..350) {
+            capsLock = !capsLock
+            shifted = capsLock
+        } else {
+            shifted = !shifted
+            if (!shifted) capsLock = false
+        }
+        lastShiftTapAt = now
+        refreshKeyboard()
     }
 
     private fun pasteClipboard() {
