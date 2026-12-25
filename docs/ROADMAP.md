@@ -19,6 +19,10 @@
 
 - [ ] English → Hinglish and Kashmiri → Hinglish translation; show/insert only Hinglish output
 - [ ] English, Hindi and Hinglish typing
+- [x] One combined APK; no separate Offline/Hybrid product flavors
+- [x] Selected-text online translation pipeline: English/Kashmiri source selector, Hinglish-only Roman output, Gemini/OpenAI-compatible endpoint support
+- [x] API key encryption with Android Keystore; online translation requires explicit consent
+- [x] Opt-in on-device word-frequency learning and local word suggestions; no message history stored
 - [ ] Kashmiri Arabic-based, Devanagari and Roman modes
 - [ ] Kashmiri-specific Unicode characters and native-speaker-validated data
 - [ ] Urdu, Arabic, Punjabi, Bengali, Marathi, Gujarati, Tamil, Telugu, Malayalam, French, Spanish, German and Russian packs
@@ -73,6 +77,7 @@
 ## Phase 8 — Offline intelligence
 
 - [ ] Efficient local prediction models
+- [ ] Offline English/Kashmiri-to-Hinglish translation model or verified phrase packs
 - [ ] Quantized on-device models only where useful
 - [ ] Local templates and supported grammar/translation
 - [ ] Measure memory, startup and battery costs on budget devices
