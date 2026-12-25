@@ -39,6 +39,8 @@ class NexaImeService : InputMethodService() {
     private val clipboardListener = ClipboardManager.OnPrimaryClipChangedListener { captureClipboard() }
     private val density get() = resources.displayMetrics.density
     private fun dp(v: Int) = (v * density).roundToInt()
+    private val theme get() = prefs.getString("keyboard_theme", "Light") ?: "Light"
+    private val darkTheme get() = theme == "Dark"
 
     override fun onCreate() {
         super.onCreate()
@@ -80,13 +82,13 @@ class NexaImeService : InputMethodService() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(4), dp(2), dp(4), dp(5))
-            setBackgroundColor(Color.rgb(218, 222, 230))
+            setBackgroundColor(when (theme) { "Dark" -> Color.rgb(28, 31, 39); "Ocean" -> Color.rgb(205, 225, 235); else -> Color.rgb(218, 222, 230) })
             layoutParams = LinearLayout.LayoutParams(-1, dp(currentHeight))
         }
         val handle = TextView(this).apply {
             text = "━  Resize"; gravity = Gravity.CENTER; textSize = 11f
             contentDescription = "Drag up or down to resize keyboard"
-            setTextColor(Color.rgb(90, 99, 114))
+            setTextColor(if (darkTheme) Color.rgb(195, 201, 214) else Color.rgb(90, 99, 114))
             setOnTouchListener { _, event ->
                 when (event.action) {
                     MotionEvent.ACTION_DOWN -> { dragStartY = event.rawY; dragStartHeight = currentHeight; true }
@@ -119,7 +121,7 @@ class NexaImeService : InputMethodService() {
 
         root.addView(TextView(this).apply {
             text = if (privateField) "Private field • learning disabled" else "NEXA • English QWERTY"
-            textSize = 11f; gravity = Gravity.CENTER; setTextColor(Color.rgb(90, 99, 114))
+            textSize = 11f; gravity = Gravity.CENTER; setTextColor(if (darkTheme) Color.rgb(195, 201, 214) else Color.rgb(90, 99, 114))
         }, LinearLayout.LayoutParams(-1, dp(21)))
         addSuggestionRow(root)
 
@@ -234,13 +236,13 @@ class NexaImeService : InputMethodService() {
     }
 
     private fun key(label: String, size: Float, special: Boolean = false, action: () -> Unit) = TextView(this).apply {
-        text = label; textSize = size; gravity = Gravity.CENTER; setTextColor(Color.rgb(32, 37, 48))
+        text = label; textSize = size; gravity = Gravity.CENTER; setTextColor(if (darkTheme) Color.rgb(242, 244, 248) else Color.rgb(32, 37, 48))
         typeface = if (special) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         contentDescription = when (label) {
             "⌫" -> "Backspace"; "⇧" -> "Shift"; "?123" -> "Symbols"; "↵" -> "Enter"; else -> label
         }
         background = GradientDrawable().apply {
-            setColor(if (special) Color.rgb(190, 199, 213) else Color.rgb(250, 251, 253))
+            setColor(when (theme) { "Dark" -> if (special) Color.rgb(63, 69, 82) else Color.rgb(43, 47, 58); "Ocean" -> if (special) Color.rgb(150, 185, 202) else Color.rgb(239, 248, 252); else -> if (special) Color.rgb(190, 199, 213) else Color.rgb(250, 251, 253) })
             cornerRadius = dp(7).toFloat()
         }
         isHapticFeedbackEnabled = true
