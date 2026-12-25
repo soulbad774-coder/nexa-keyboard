@@ -84,6 +84,25 @@ class MainActivity : Activity() {
             }
         }
         content.addView(theme)
+        content.addView(fieldLabel("Typing layout"))
+        val layouts = listOf("English QWERTY", "Hindi Devanagari", "Kashmiri Devanagari", "Kashmiri Arabic", "Urdu Arabic", "Punjabi Gurmukhi")
+        val layoutSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, layouts)
+            setSelection(layouts.indexOf(prefs.getString("typing_layout", "English QWERTY")).coerceAtLeast(0))
+        }
+        layoutSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+            override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                prefs.edit().putString("typing_layout", layouts[position]).apply()
+            }
+        }
+        content.addView(layoutSpinner)
+        content.addView(Switch(this).apply {
+            text = "Double-space inserts period"
+            setTextColor(0xFF343946.toInt())
+            isChecked = prefs.getBoolean("double_space_period", true)
+            setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("double_space_period", checked).apply() }
+        })
         content.addView(Switch(this).apply {
             text = "Show number row"; setTextColor(0xFF343946.toInt())
             isChecked = prefs.getBoolean("number_row", false)
@@ -179,7 +198,7 @@ class MainActivity : Activity() {
 
         content.addView(section("Current feature status"))
         content.addView(TextView(this).apply {
-            text = "Working: basic English QWERTY, shift, symbols, backspace, emoji, clipboard paste and local clipboard history (up to 50 items, captured only while the keyboard is visible with sensitive-pattern filtering), adjustable height, Light/Dark/Ocean themes and optional local word-count learning. Online English/Kashmiri-to-Hinglish translation requires a configured provider, selected text and consent. Kashmiri quality depends on the provider/model. Additional language layouts, offline Kashmiri translation, full AI writing studio, voice typing, swipe typing and advanced autocorrect are not yet included."
+            text = "Working: basic English QWERTY, shift, symbols, backspace, emoji, clipboard paste and local clipboard history (up to 50 items, captured only while the keyboard is visible with sensitive-pattern filtering), adjustable height, Light/Dark/Ocean themes and optional local word-count learning. Online English/Kashmiri-to-Hinglish translation requires a configured provider, selected text and consent. Kashmiri quality depends on the provider/model. Offline Kashmiri translation, full AI writing studio, voice typing, swipe typing and advanced autocorrect are not yet included."
             textSize = 14f; setTextColor(0xFF687080.toInt()); setPadding(0, dp(4), 0, dp(14))
         })
         setContentView(ScrollView(this).apply { addView(content) })
