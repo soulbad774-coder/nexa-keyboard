@@ -79,6 +79,22 @@ class NexaImeService : InputMethodService() {
         symbols = false
         clipboardManager.addPrimaryClipChangedListener(clipboardListener)
         captureClipboard()
+        // Insert an AI result only back into the same app that launched Writing Studio.
+        val returned = getSharedPreferences("nexa_ai_return", MODE_PRIVATE)
+        val returnText = returned.getString("text", null)
+        val returnPackage = returned.getString("package", null)
+        val returnTime = returned.getLong("created_at", 0L)
+        val expectedPackage = info?.packageName
+        if (!privateField && !returnText.isNullOrBlank() &&
+            returnPackage == expectedPackage &&
+            System.currentTimeMillis() - returnTime in 0..120_000L) {
+            returned.edit().clear().apply()
+            currentInputConnection?.commitText(returnText, 1)
+            Toast.makeText(this, "AI result inserted", Toast.LENGTH_SHORT).show()
+        } else if (returnText != null &&
+            (System.currentTimeMillis() - returnTime > 120_000L || returnPackage != expectedPackage)) {
+            returned.edit().clear().apply()
+        }
         currentHeight = prefs.getInt("keyboard_height", 290)
         setInputView(buildKeyboard())
     }
@@ -577,6 +593,7 @@ class NexaImeService : InputMethodService() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 .putExtra("open_section", "ai")
                 .putExtra("selected_text", selected)
+                .putExtra("return_package", currentInputEditorInfo?.packageName.orEmpty())
         )
     }
 
