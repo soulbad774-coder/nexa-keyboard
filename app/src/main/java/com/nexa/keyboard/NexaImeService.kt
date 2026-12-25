@@ -267,8 +267,8 @@ class NexaImeService : InputMethodService() {
             "Hindi Devanagari" to "अ ब च द ए फ ग ह इ ज क ल म न ओ प क़ र स त उ व व क्ष य ज",
             "Kashmiri Devanagari" to "अ ब च द ए फ ग ह इ ज क ल म न ओ प क़ र स त उ व व क्ष य ज",
             "Punjabi Gurmukhi" to "ਅ ਬ ਚ ਦ ਏ ਫ ਗ ਹ ਇ ਜ ਕ ਲ ਮ ਨ ਓ ਪ ਕ਼ ਰ ਸ ਤ ਉ ਵ ਵ ਖ਼ ਯ ਜ",
-            "Urdu Arabic" to "ا ب چ د ے ف گ ھ ی ج ک ل م ن و پ ق ر س ت و و خ ی ز",
-            "Kashmiri Arabic" to "ا ب چ د ے ف گ ہ ی ج ک ل م ن و پ ق ر س ت و و ژ ی ز"
+            "Urdu Arabic" to "ا ب چ د ے ف گ ھ ی ج ک ل م ن و پ ق ر س ت و و خ ی ز ژ",
+            "Kashmiri Arabic" to "ا ب چ د ے ف گ ہ ی ج ک ل م ن و پ ق ر س ت و و ژ ی ز ۆ"
         )
         val glyphs = maps[layout]?.split(" ") ?: return letter.toString()
         return glyphs.getOrNull(index) ?: letter.toString()
