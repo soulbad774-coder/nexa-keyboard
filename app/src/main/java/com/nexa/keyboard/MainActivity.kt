@@ -2,8 +2,12 @@ package com.nexa.keyboard
 
 import android.app.Activity
 import android.content.Context
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.inputmethod.InputMethodManager
@@ -18,6 +22,7 @@ import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("nexa_settings", Context.MODE_PRIVATE) }
@@ -77,6 +82,21 @@ class MainActivity : Activity() {
         content.addView(appTheme)
 
         content.addView(section("Keyboard appearance"))
+        content.addView(fieldLabel("Keyboard width"))
+        content.addView(sizeSeek("keyboard_width_percent", 70, 100, 100))
+        content.addView(fieldLabel("One-handed keyboard position"))
+        val handOptions = listOf("Center", "Left", "Right")
+        val hand = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, handOptions)
+            setSelection(handOptions.indexOf(prefs.getString("one_handed_mode", "Center")).coerceAtLeast(0))
+        }
+        hand.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+            override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                prefs.edit().putString("one_handed_mode", handOptions[position]).apply()
+            }
+        }
+        content.addView(hand)
         val heightLabel = TextView(this).apply { setTextColor(0xFF596273.toInt()) }
         val seek = SeekBar(this).apply {
             max = 240
@@ -168,6 +188,13 @@ class MainActivity : Activity() {
             isChecked = prefs.getBoolean("cursor_controls", true)
             setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("cursor_controls", checked).apply() }
         })
+
+        content.addView(section("AI Writing Studio"))
+        content.addView(TextView(this).apply {
+            text = "Use your configured AI provider for grammar fixes, rewriting, tone changes, summaries, smart replies and custom prompts. Requires internet, an API key and explicit online consent."
+            textSize = 13f; setTextColor(0xFF687080.toInt())
+        })
+        content.addView(action("Open AI Writing Studio") { showAiWritingStudio() })
 
         content.addView(section("AI Assistant & API key"))
         content.addView(action("Open AI setup / paste API key") { showAiSetupDialog() })
@@ -287,7 +314,7 @@ class MainActivity : Activity() {
             textSize = 14f; setTextColor(0xFF687080.toInt()); setPadding(0, dp(4), 0, dp(14))
         })
         setContentView(ScrollView(this).apply { addView(content) })
-        if (intent.getStringExtra("open_section") == "ai") showAiSetupDialog()
+        if (intent.getStringExtra("open_section") == "ai") showAiWritingStudio()
     }
 
     private fun sizeSeek(key: String, min: Int, max: Int, fallback: Int): SeekBar = SeekBar(this).apply {
@@ -299,6 +326,79 @@ class MainActivity : Activity() {
             override fun onStopTrackingTouch(s: SeekBar?) {}
         })
     }
+
+    private fun showAiWritingStudio() {
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(4)) }
+        val actions = listOf("Fix grammar", "Rewrite naturally", "Make concise", "Professional tone", "Friendly tone", "Smart reply", "Summarize", "Translate to Hinglish", "Custom prompt")
+        val mode = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, actions)
+        }
+        val prompt = EditText(this).apply {
+            hint = "Custom instruction (used for Custom prompt)"
+            minLines = 2; gravity = Gravity.TOP
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+        }
+        val source = EditText(this).apply {
+            hint = "Paste or type text here"
+            minLines = 4; maxLines = 8; gravity = Gravity.TOP
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+        }
+        val output = EditText(this).apply {
+            hint = "AI result will appear here"
+            minLines = 4; maxLines = 8; gravity = Gravity.TOP
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+        }
+        val status = TextView(this).apply { text = "Online AI requires enabled consent and a saved API key."; textSize = 12f }
+        panel.addView(TextView(this).apply { text = "Action" }); panel.addView(mode)
+        panel.addView(prompt); panel.addView(TextView(this).apply { text = "Input text" }); panel.addView(source)
+        panel.addView(TextView(this).apply { text = "Result" }); panel.addView(output); panel.addView(status)
+        val scroll = ScrollView(this).apply { addView(panel) }
+        val dialog = android.app.AlertDialog.Builder(this).setTitle("NEXA AI Writing Studio")
+            .setView(scroll).setNegativeButton("Close", null)
+            .setNeutralButton("Copy result", null).setPositiveButton("Generate", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                val value = output.text.toString()
+                if (value.isNotBlank()) {
+                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("NEXA AI result", value))
+                    Toast.makeText(this, "Result copied", Toast.LENGTH_SHORT).show()
+                }
+            }
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val text = source.text.toString().trim()
+                if (text.isBlank()) { status.text = "Enter some text first."; return@setOnClickListener }
+                if (!prefs.getBoolean("online_translation_consent", false)) {
+                    status.text = "Online AI consent is off. Enable it in Translation & AI settings."
+                    return@setOnClickListener
+                }
+                val instruction = when (mode.selectedItemPosition) {
+                    0 -> "Correct grammar and spelling while preserving meaning and tone"
+                    1 -> "Rewrite naturally and clearly while preserving meaning"
+                    2 -> "Make the text concise without losing important information"
+                    3 -> "Rewrite in a professional, respectful tone"
+                    4 -> "Rewrite in a warm, friendly, conversational tone"
+                    5 -> "Write a relevant, concise smart reply to this message"
+                    6 -> "Summarize the text into its key points"
+                    7 -> "Translate into natural everyday Indian Hinglish in Roman script only"
+                    else -> prompt.text.toString().trim().ifBlank { "Improve this text while preserving its meaning" }
+                }
+                status.text = "Generating…"
+                dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = false
+                Thread {
+                    val result = write(this, instruction, text)
+                    Handler(Looper.getMainLooper()).post {
+                        if (isFinishing || isDestroyed) return@post
+                        output.setText(result.text ?: "")
+                        status.text = result.error ?: "Done. Review the result before using it."
+                        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = true
+                    }
+                }.start()
+            }
+        }
+        dialog.show()
+    }
+
     private fun showAiSetupDialog() {
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), dp(4)) }
         val provider = Spinner(this).apply {
