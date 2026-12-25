@@ -55,6 +55,7 @@ class NexaImeService : InputMethodService() {
     private var emojiCategory = "Smileys"
     private var emojiSubTab = "Emoji"
     private var themeCategory = "Pink & Girly"
+    private var customizerTab = "Background"
     private var themeAnimator: ValueAnimator? = null
     private var emojiQuery = ""
     private var clipboardMode = false
@@ -1479,6 +1480,16 @@ class NexaImeService : InputMethodService() {
     private fun addThemeStudioPanel(root: LinearLayout) {
         addPanelHeader(root, "NEXA Theme Studio")
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(7), dp(2), dp(7), dp(6)) }
+        val preview = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(4), dp(4), dp(4), dp(4)); setBackgroundColor(palette.background) }
+        listOf("1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm").forEach { letters ->
+            val previewRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isMotionEventSplittingEnabled = true }
+            letters.forEach { letter ->
+                previewRow.addView(key(letter.toString(), 10f) {}, LinearLayout.LayoutParams(0, dp(24), 1f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
+            }
+            preview.addView(previewRow)
+        }
+        body.addView(TextView(this).apply { text = "LIVE KEYBOARD PREVIEW  •  $theme"; textSize = 10f; setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY) })
+        body.addView(preview)
         val categories = listOf("Transparent", "RGB LED", "Pink & Girly", "Aesthetic Cute", "Dark Neon", "Classic")
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         categories.forEach { category ->
@@ -1488,6 +1499,14 @@ class NexaImeService : InputMethodService() {
             }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(1), 0, dp(1), 0) })
         }
         body.addView(tabs)
+        val customTabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("Background", "Key", "Effect", "Color", "Sound", "Font").forEach { tab ->
+            customTabs.addView(key(tab, 9f, customizerTab == tab) {
+                customizerTab = tab
+                refreshKeyboard()
+            }, LinearLayout.LayoutParams(0, dp(30), 1f))
+        }
+        body.addView(customTabs)
         val choices = when (themeCategory) {
             "Transparent" -> listOf("Crystal Clear Transparent", "Frosted Smoke Glass", "Pastel Glass Mist")
             "RGB LED" -> listOf("RGB Flow Cyber", "LED Matrix Reactive", "Neon Pulse & Rainbow Wave")
@@ -1510,6 +1529,25 @@ class NexaImeService : InputMethodService() {
                 }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
             }
             body.addView(row)
+        }
+        when (customizerTab) {
+            "Background" -> panelButton(body, "Choose background image in NEXA app") {
+                val launch = packageManager.getLaunchIntentForPackage(packageName)
+                if (launch != null) startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            "Key" -> panelButton(body, "Key shape: " + (prefs.getString("key_shape", "Rounded") ?: "Rounded")) {
+                val shapes = listOf("Rounded", "Pill", "Glass", "Bordered", "Frameless")
+                val current = prefs.getString("key_shape", "Rounded") ?: "Rounded"
+                prefs.edit().putString("key_shape", shapes[(shapes.indexOf(current).coerceAtLeast(0) + 1) % shapes.size]).apply()
+                refreshKeyboard()
+            }
+            "Color" -> panelButton(body, "Current palette: $theme • tap a theme above to change") { }
+            "Sound" -> {
+                val sound = android.widget.CheckBox(this).apply { text = "Key click sound"; isChecked = prefs.getBoolean("key_sounds", false); setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY); setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("key_sounds", checked).apply() } }
+                val haptic = android.widget.CheckBox(this).apply { text = "Haptic feedback"; isChecked = prefs.getBoolean("key_haptics", true); setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY); setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("key_haptics", checked).apply() } }
+                body.addView(sound); body.addView(haptic)
+            }
+            "Font" -> addFontPanel(body)
         }
         body.addView(TextView(this).apply { text = "RGB / LED Effects"; textSize = 13f; setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY) })
         val effectRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
