@@ -92,7 +92,7 @@ class NexaImeService : InputMethodService() {
             currentInputConnection?.commitText(returnText, 1)
             Toast.makeText(this, "AI result inserted", Toast.LENGTH_SHORT).show()
         } else if (returnText != null &&
-            (System.currentTimeMillis() - returnTime > 120_000L || returnPackage != expectedPackage)) {
+            (privateField || System.currentTimeMillis() - returnTime > 120_000L || returnPackage != expectedPackage)) {
             returned.edit().clear().apply()
         }
         currentHeight = prefs.getInt("keyboard_height", 290)
