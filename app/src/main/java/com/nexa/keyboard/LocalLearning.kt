@@ -30,6 +30,7 @@ object LocalLearning {
         prefs.edit().putInt(clean, (prefs.getInt(clean, 0) + 1).coerceAtMost(10000)).apply()
     }
     private const val BIGRAM_PREFS = "nexa_word_pairs"
+    private const val TRIGRAM_PREFS = "nexa_word_triples"
 
     /** Learns adjacent words only when local learning is enabled and the editor is not private. */
     fun recordNextWord(context: Context, previousWord: String, word: String, editor: EditorInfo?) {
@@ -58,6 +59,40 @@ object LocalLearning {
         prefs.edit().putInt(key, (prefs.getInt(key, 0) + 1).coerceAtMost(10000)).apply()
     }
 
+    /** Stores a two-word context and its following word; never stores full messages. */
+    fun recordNextPair(context: Context, previousTwoWords: List<String>, word: String, editor: EditorInfo?) {
+        if (previousTwoWords.size < 2) return
+        val settings = context.getSharedPreferences("nexa_settings", Context.MODE_PRIVATE)
+        if (!settings.getBoolean("local_learning_enabled", false)) return
+        val type = editor?.inputType ?: InputType.TYPE_CLASS_TEXT
+        val klass = type and InputType.TYPE_MASK_CLASS
+        val variation = type and InputType.TYPE_MASK_VARIATION
+        val noLearning = ((editor?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
+        val privateEditor = noLearning ||
+            (klass == InputType.TYPE_CLASS_TEXT && variation in setOf(
+                InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD, InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+                InputType.TYPE_TEXT_VARIATION_URI
+            )) || (klass == InputType.TYPE_CLASS_NUMBER && variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+        if (privateEditor) return
+        val first = previousTwoWords[0].lowercase(Locale.ROOT).trim()
+        val second = previousTwoWords[1].lowercase(Locale.ROOT).trim()
+        val next = word.lowercase(Locale.ROOT).trim()
+        if (listOf(first, second, next).any { it.length !in 2..32 || !it.all { ch -> ch.isLetter() } }) return
+        val key = "$first|$second|$next"
+        val prefs = context.getSharedPreferences(TRIGRAM_PREFS, Context.MODE_PRIVATE)
+        prefs.edit().putInt(key, (prefs.getInt(key, 0) + 1).coerceAtMost(10000)).apply()
+    }
+
+    private fun learnedNextWords(context: Context, previousTwoWords: List<String>, limit: Int): List<String> {
+        if (previousTwoWords.size < 2) return emptyList()
+        val prefix = previousTwoWords.takeLast(2).joinToString("|") { it.lowercase(Locale.ROOT).trim() } + "|"
+        return context.getSharedPreferences(TRIGRAM_PREFS, Context.MODE_PRIVATE).all
+            .filter { it.key.startsWith(prefix) && it.value is Int }
+            .entries.sortedByDescending { it.value as Int }
+            .take(limit).map { it.key.substringAfterLast("|") }
+    }
+
     private fun learnedNextWords(context: Context, previousWord: String, limit: Int): List<String> {
         if (previousWord.isBlank()) return emptyList()
         val prefix = previousWord.lowercase(Locale.ROOT).trim() + "|"
@@ -72,7 +107,7 @@ object LocalLearning {
             .filterValues { it is Int }
             .entries.sortedByDescending { it.value as Int }
             .take(limit).map { it.key }
-    fun suggestions(context: Context, prefix: String, previousWord: String, limit: Int = 3): List<String> {
+    fun suggestions(context: Context, prefix: String, previousWord: String, limit: Int = 3, previousTwoWords: List<String> = emptyList()): List<String> {
         val common = mapOf(
             "i" to listOf("am", "will", "think", "know", "have", "can", "love"),
             "you" to listOf("are", "can", "will", "have", "know", "should"),
@@ -113,7 +148,7 @@ object LocalLearning {
         val p = prefix.lowercase(Locale.ROOT)
         val previous = previousWord.lowercase(Locale.ROOT).trim()
         val learnedEnabled = context.getSharedPreferences("nexa_settings", Context.MODE_PRIVATE).getBoolean("local_learning_enabled", false)
-        val contextWords = ((if (learnedEnabled) learnedNextWords(context, previous, limit) else emptyList()) + common[previous].orEmpty()).distinct()
+        val contextWords = ((if (learnedEnabled) learnedNextWords(context, previousTwoWords, limit) else emptyList()) + (if (learnedEnabled) learnedNextWords(context, previous, limit) else emptyList()) + common[previous].orEmpty()).distinct()
         val learned = if (learnedEnabled) topWords(context, 80) else emptyList()
         val candidates = if (p.isNotEmpty()) {
             PersonalDictionary.all(context) + learned + dictionary
@@ -142,5 +177,6 @@ object LocalLearning {
     fun clear(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
         context.getSharedPreferences(BIGRAM_PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+        context.getSharedPreferences(TRIGRAM_PREFS, Context.MODE_PRIVATE).edit().clear().apply()
     }
 }
