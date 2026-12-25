@@ -2,17 +2,19 @@
 
 Privacy-first multilingual offline and hybrid AI Android keyboard.
 
-## Current implementation
+## Current implementation — Phase 1 foundation
 
-This repository is now an Android application project. The first foundation stage provides:
-- A launchable Android app with no login or signup.
-- A real Android Input Method Service (IME).
-- Basic QWERTY text input and editor action handling.
-- An Offline build flavor with no INTERNET permission.
-- A Hybrid build flavor that adds INTERNET permission for future opt-in cloud features.
-- Keyboard height adjustment in app settings and a draggable resize handle on the keyboard.
+- Launchable Android app; no login, signup or account.
+- Real Android Input Method Service (IME) registration.
+- Basic English QWERTY input, shift, symbols, backspace and editor action keys.
+- Emoji quick panel with direct insertion.
+- Explicit clipboard paste from the system clipboard (not background clipboard monitoring or history).
+- Keyboard height setting and draggable resize handle.
+- Number-row preference.
+- Password-field detection and no-learning behavior (the foundation currently has no typing-learning database).
+- Offline and Hybrid build flavors.
 
-The toolbar currently exposes planned feature entry points. Clipboard management, emoji browser, language packs, prediction, AI providers and translation are not implemented yet; see the roadmap. They must not be considered functional until implemented and tested.
+The Translate and AI toolbar actions currently explain that those features are not available yet; they do not send text anywhere. Prediction, autocorrect, language packs, Kashmiri typing, clipboard history, themes and AI are future stages.
 
 ## Build
 
@@ -26,7 +28,7 @@ APK outputs:
 - `app/build/outputs/apk/offline/debug/`
 - `app/build/outputs/apk/hybrid/debug/`
 
-GitHub Actions builds both variants on pushes to `main`. Download the `nexa-keyboard-apks` artifact from the Actions run after a successful build.
+GitHub Actions is configured to build both variants on pushes to `main`. A successful run publishes the `nexa-keyboard-apks` artifact. A build has not yet been confirmed successful.
 
 ## Install and enable
 
@@ -35,11 +37,13 @@ GitHub Actions builds both variants on pushes to `main`. Download the `nexa-keyb
 3. Tap **Enable NEXA Keyboard** and enable it in Android system settings.
 4. Return to NEXA and tap **Choose NEXA Keyboard**.
 5. Select NEXA Keyboard from the input method picker.
+6. Use the test field in the app to verify typing.
 
 ## Privacy
 
-The Offline flavor has no INTERNET permission. The Hybrid flavor currently has INTERNET permission but does not yet make network requests. No sign-in or account is required.
+The Offline flavor has no INTERNET permission. The Hybrid flavor has INTERNET permission for future user-enabled online services, but this foundation build makes no network requests. No sign-in or account is required. Clipboard access occurs only when the user taps the clipboard toolbar action.
 
-## Roadmap
+## Roadmap and testing
 
-See `docs/ROADMAP.md` for the full staged feature set and implementation status.
+- `docs/ROADMAP.md` — full staged feature plan and current status.
+- `docs/TESTING.md` — manual device test checklist and known limitations.
