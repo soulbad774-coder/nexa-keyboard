@@ -427,9 +427,14 @@ class NexaImeService : InputMethodService() {
             }
         }
         if (!privateField && value.any { it.isWhitespace() || it in ".,!?;:" }) {
-            val before = currentInputConnection?.getTextBeforeCursor(80, 0)?.toString().orEmpty()
-            val word = Regex("[A-Za-z]{2,32}$").find(before)?.value
-            if (word != null) LocalLearning.record(this, word, currentInputEditorInfo)
+            val before = currentInputConnection?.getTextBeforeCursor(120, 0)?.toString().orEmpty()
+            val words = Regex("[A-Za-z']+").findAll(before).map { it.value }.toList()
+            val word = words.lastOrNull()
+            val previous = words.getOrNull(words.lastIndex - 1)
+            if (word != null) {
+                LocalLearning.record(this, word, currentInputEditorInfo)
+                if (previous != null) LocalLearning.recordNextWord(this, previous, word, currentInputEditorInfo)
+            }
         }
         currentInputConnection?.commitText(value, 1)
         main.post { updateSuggestions() }
