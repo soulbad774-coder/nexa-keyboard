@@ -251,8 +251,8 @@ class NexaImeService : InputMethodService() {
                 item.setOnDragListener { _, event -> handleShortcutDrop(event, index) }
                 center.addView(item, LinearLayout.LayoutParams(0, dp(36), 1f).apply { setMargins(dp(1), 0, dp(1), 0) })
             }
-            center.setOnDragListener { _, event -> handleShortcutDrop(event, pinned.size) }
         }
+        center.setOnDragListener { _, event -> handleShortcutDrop(event, pinnedTools().size) }
         row.addView(center, LinearLayout.LayoutParams(0, dp(38), 1f))
         val mic = key("🎙", 15f, true) {
             Toast.makeText(this, "Voice typing is not enabled yet.", Toast.LENGTH_SHORT).show()
