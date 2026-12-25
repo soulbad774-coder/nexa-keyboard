@@ -158,10 +158,11 @@ class NexaImeService : InputMethodService() {
         rows.forEach { chars ->
             val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
             chars.forEach { char ->
-                val value = if (!numeric && chars.all { it.isLetter() } && shifted) char.uppercaseChar().toString() else char.toString()
+                val mapped = mapLetter(char)
+                val value = if (!numeric && shifted && mapped.length == 1) mapped.uppercase() else mapped
                 row.addView(key(value, if (numeric) 20f else 17f) {
                     commit(value)
-                    if (shifted && value.firstOrNull()?.isLetter() == true) { shifted = false; refreshKeyboard() }
+                    if (shifted && char.isLetter()) { shifted = false; refreshKeyboard() }
                 }, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
             }
             root.addView(row)
@@ -173,7 +174,8 @@ class NexaImeService : InputMethodService() {
         row.addView(key("⇧", 17f, true) { shifted = !shifted; refreshKeyboard() },
             LinearLayout.LayoutParams(dp(43), dp(38)).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
         letters.forEach { char ->
-            val value = if (shifted) char.uppercaseChar().toString() else char.toString()
+            val mapped = mapLetter(char)
+            val value = if (shifted && mapped.length == 1) mapped.uppercase() else mapped
             row.addView(key(value, 18f) {
                 commit(value)
                 if (shifted) { shifted = false; refreshKeyboard() }
@@ -198,7 +200,15 @@ class NexaImeService : InputMethodService() {
                 MotionEvent.ACTION_UP -> {
                     if (abs(event.x - spaceDownX) > dp(35) || abs(event.y - spaceDownY) > dp(30))
                         (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
-                    else commit(" ")
+                    else {
+                        val before = currentInputConnection?.getTextBeforeCursor(2, 0)?.toString().orEmpty()
+                        if (prefs.getBoolean("double_space_period", true) && before.length == 2 && before[1] == ' ' && !before[0].isWhitespace()) {
+                            currentInputConnection?.deleteSurroundingText(1, 0)
+                            commit(". ")
+                            shifted = true
+                            refreshKeyboard()
+                        } else commit(" ")
+                    }
                     v.performClick(); true
                 }
                 else -> true
@@ -247,6 +257,21 @@ class NexaImeService : InputMethodService() {
         }
         isHapticFeedbackEnabled = true
         setOnClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); action() }
+    }
+
+    private fun mapLetter(letter: Char): String {
+        val index = "abcdefghijklmnopqrstuvwxyz".indexOf(letter.lowercaseChar())
+        if (index < 0) return letter.toString()
+        val layout = prefs.getString("typing_layout", "English QWERTY") ?: "English QWERTY"
+        val maps = mapOf(
+            "Hindi Devanagari" to "अ ब च द ए फ ग ह इ ज क ल म न ओ प क़ र स त उ व व क्ष य ज",
+            "Kashmiri Devanagari" to "अ ब च द ए फ ग ह इ ज क ल म न ओ प क़ र स त उ व व क्ष य ज",
+            "Punjabi Gurmukhi" to "ਅ ਬ ਚ ਦ ਏ ਫ ਗ ਹ ਇ ਜ ਕ ਲ ਮ ਨ ਓ ਪ ਕ਼ ਰ ਸ ਤ ਉ ਵ ਵ ਖ਼ ਯ ਜ",
+            "Urdu Arabic" to "ا ب چ د ے ف گ ھ ی ج ک ل م ن و پ ق ر س ت و و خ ی ز",
+            "Kashmiri Arabic" to "ا ب چ د ے ف گ ہ ی ج ک ل م ن و پ ق ر س ت و و ژ ی ز"
+        )
+        val glyphs = maps[layout]?.split(" ") ?: return letter.toString()
+        return glyphs.getOrNull(index) ?: letter.toString()
     }
 
     private fun refreshKeyboard() { setInputView(buildKeyboard()) }
