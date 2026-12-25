@@ -76,9 +76,11 @@ object ClipboardHistory {
     private fun looksSensitive(value: String): Boolean {
         val text = value.lowercase()
         val patterns = listOf(
-            Regex("\\b\\d{4,8}\\b"),
-            Regex("\\b(password|passwd|passcode|otp|verification code|cvv|pin)\\b"),
-            Regex("\\b[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}\\b"),
+            // Numeric OTPs are filtered when nearby text identifies them as codes.
+            Regex("\\b(otp|one[- ]time password|verification code|security code|passcode|cvv|pin)\\b.{0,24}\\b\\d{4,8}\\b", RegexOption.IGNORE_CASE),
+            Regex("\\b\\d{4,8}\\b.{0,24}\\b(otp|one[- ]time password|verification code|security code)\\b", RegexOption.IGNORE_CASE),
+            Regex("\\b(password|passwd|passcode|otp|verification code|cvv|pin)\\b", RegexOption.IGNORE_CASE),
+            Regex("\\b[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}\\b", RegexOption.IGNORE_CASE),
             Regex("\\b(?:\\d[ -]*?){13,19}\\b")
         )
         return patterns.any { it.containsMatchIn(text) }
