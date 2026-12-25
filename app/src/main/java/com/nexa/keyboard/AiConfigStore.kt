@@ -19,12 +19,16 @@ object AiConfigStore {
 
     fun read(context: Context): Config {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val provider = prefs.getString("ai_provider", "Gemini")?.trim().orEmpty().ifBlank { "Gemini" }
+        val storedProvider = prefs.getString("ai_provider", "Gemini")?.trim().orEmpty().ifBlank { "Gemini" }
+        val key = SecretStore.read(context)?.trim().orEmpty()
+        val provider = detectProvider(key).ifBlank { storedProvider }
+        val storedModel = prefs.getString("ai_model", "").orEmpty().trim()
+        val model = if (provider != storedProvider || storedModel.isBlank()) defaultModel(provider) else storedModel
         return Config(
             providerPreset = provider,
-            apiKey = SecretStore.read(context)?.trim().orEmpty(),
-            endpointUrl = resolveEndpoint(provider, SecretStore.read(context)?.trim().orEmpty(), prefs.getString("ai_endpoint", "").orEmpty()),
-            modelName = prefs.getString("ai_model", defaultModel(provider))?.trim().orEmpty().ifBlank { defaultModel(provider) },
+            apiKey = key,
+            endpointUrl = resolveEndpoint(provider, key, prefs.getString("ai_endpoint", "").orEmpty()),
+            modelName = model,
             lastVerifiedStatus = prefs.getString("ai_last_verified_status", "").orEmpty()
         )
     }
