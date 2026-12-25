@@ -87,6 +87,20 @@ object LocalLearning {
             else !candidate.equals(previous, true)
         }.take(limit)
     }
+    /** Conservative offline typo map; unknown words are never changed. */
+    fun correctWord(word: String): String? {
+        val corrections = mapOf(
+            "teh" to "the", "taht" to "that", "thier" to "their",
+            "dont" to "don't", "doesnt" to "doesn't", "isnt" to "isn't",
+            "wont" to "won't", "cant" to "can't", "im" to "I'm",
+            "ive" to "I've", "ill" to "I'll", "youre" to "you're",
+            "ur" to "your", "recieve" to "receive", "definately" to "definitely",
+            "becuase" to "because", "adress" to "address", "wierd" to "weird",
+            "seperate" to "separate"
+        )
+        val fixed = corrections[word.lowercase(Locale.ROOT)] ?: return null
+        return if (word.firstOrNull()?.isUpperCase() == true) fixed.replaceFirstChar { it.uppercase() } else fixed
+    }
     fun clear(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
     }
