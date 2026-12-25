@@ -88,6 +88,11 @@ class NexaImeService : InputMethodService() {
 
     override fun onCreateInputView(): View = buildKeyboard()
 
+    override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
+        super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        main.post { updateSuggestions() }
+    }
+
     private fun buildKeyboard(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -298,7 +303,17 @@ class NexaImeService : InputMethodService() {
     private fun renderEmojiGrid(root: LinearLayout, source: List<String>, query: String) {
         val grid = root.findViewWithTag<LinearLayout>("emoji_grid") ?: return
         grid.removeAllViews()
-        val matches = if (query.isBlank()) source else source.filter { it.contains(query) }
+        val emojiNames = mapOf(
+            "😀" to "grinning happy smile", "😂" to "laugh tears funny", "🥹" to "touched emotional", "😍" to "love heart eyes",
+            "🥰" to "love hearts", "😭" to "cry sad tears", "😎" to "cool sunglasses", "🤔" to "think thinking",
+            "🙏" to "pray thanks please", "👍" to "like good yes", "👎" to "dislike no", "👏" to "clap applause",
+            "🔥" to "fire hot", "✨" to "sparkle shine", "🎉" to "party celebration", "❤️" to "red heart love",
+            "🐶" to "dog puppy", "🐱" to "cat kitten", "🦊" to "fox", "🐼" to "panda",
+            "🍕" to "pizza food", "🍔" to "burger food", "☕" to "coffee", "✈️" to "airplane travel",
+            "🚗" to "car vehicle", "🌙" to "moon night", "⭐" to "star", "☀️" to "sun sunny"
+        )
+        val q = query.trim().lowercase()
+        val matches = if (q.isBlank()) source else source.filter { it.contains(q) || emojiNames[it]?.contains(q) == true }
         if (matches.isEmpty()) {
             grid.addView(TextView(this).apply { text = "No matching emoji"; gravity = Gravity.CENTER; setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY) },
                 LinearLayout.LayoutParams(-1, dp(48)))
