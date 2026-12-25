@@ -1,7 +1,32 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#17233D" android:pathData="M25,18h58a10,10 0,0 1,10 10v52a10,10 0,0 1,-10 10h-58a10,10 0,0 1,-10 -10v-52a10,10 0,0 1,10 -10z"/>
-    <path android:fillColor="#DDFBFF" android:pathData="M31,73V35c0,-3 4,-5 7,-2l32,30V35h8v38c0,3 -4,5 -7,2L39,45v28z"/>
-    <path android:fillColor="#5CE1D1" android:pathData="M75,21a4,4 0,1 0,0.1 0z"/>
-    <path android:fillColor="#A99BFF" android:pathData="M85,31a3,3 0,1 0,0.1 0z"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M76,15l2,5 5,2 -5,2 -2,5 -2,-5 -5,-2 5,-2z"/>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Translucent glass keycap -->
+    <path
+        android:fillColor="#243C5B"
+        android:strokeColor="#A8E9F5"
+        android:strokeAlpha="0.72"
+        android:strokeWidth="1.8"
+        android:pathData="M27,14h54a13,13 0,0 1,13 13v54a13,13 0,0 1,-13 13h-54a13,13 0,0 1,-13 -13v-54a13,13 0,0 1,13 -13z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.10"
+        android:pathData="M27,17h54a10,10 0,0 1,10 10v8h-74v-8a10,10 0,0 1,10 -10z" />
+    <path
+        android:fillColor="#DDFBFF"
+        android:pathData="M31,75V34c0,-4 4,-6 7,-3l31,31V34h9v40c0,4 -4,6 -7,3L40,47v28z" />
+    <path
+        android:fillColor="#5CE1D1"
+        android:pathData="M77,19a5,5 0,1 0,0.1 0z" />
+    <path
+        android:fillColor="#A99BFF"
+        android:pathData="M87,31a3.5,3.5 0,1 0,0.1 0z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M78,11l2.3,5.7 5.7,2.3 -5.7,2.3 -2.3,5.7 -2.3,-5.7 -5.7,-2.3 5.7,-2.3z" />
+    <path
+        android:fillColor="#7DE7E0"
+        android:pathData="M21,78l1.6,3.4 3.4,1.6 -3.4,1.6 -1.6,3.4 -1.6,-3.4 -3.4,-1.6 3.4,-1.6z" />
 </vector>
