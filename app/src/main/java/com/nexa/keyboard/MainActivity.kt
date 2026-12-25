@@ -74,7 +74,7 @@ class MainActivity : Activity() {
         content.addView(heightLabel); content.addView(seek)
         content.addView(fieldLabel("Keyboard theme"))
         val theme = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Light", "Dark", "Ocean"))
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Light", "Dark", "Ocean", "iOS"))
             setSelection(listOf("Light", "Dark", "Ocean").indexOf(prefs.getString("keyboard_theme", "Light")).coerceAtLeast(0))
         }
         theme.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -84,11 +84,24 @@ class MainActivity : Activity() {
             }
         }
         content.addView(theme)
+        content.addView(fieldLabel("Key height"))
+        content.addView(sizeSeek("key_height", 28, 54, 38))
+        content.addView(fieldLabel("Key text size"))
+        content.addView(sizeSeek("key_text_scale", 75, 140, 100))
+        content.addView(fieldLabel("Key spacing"))
+        content.addView(sizeSeek("key_gap", 0, 5, 1))
+        content.addView(fieldLabel("Toolbar button height"))
+        content.addView(sizeSeek("toolbar_height", 24, 48, 32))
+        content.addView(section("Languages & layouts"))
+        content.addView(TextView(this).apply {
+            text = "Select a typing layout. English (India) uses the English QWERTY layout with India locale. Script-mapped layouts are basic phonetic mappings, not full transliteration engines."
+            textSize = 13f; setTextColor(0xFF687080.toInt())
+        })
         content.addView(fieldLabel("Typing layout"))
-        val layouts = listOf("English QWERTY", "Hindi Devanagari", "Kashmiri Devanagari", "Kashmiri Arabic", "Urdu Arabic", "Punjabi Gurmukhi")
+        val layouts = listOf("English (India)", "English QWERTY", "Hindi Devanagari", "Kashmiri Devanagari", "Kashmiri Arabic", "Urdu Arabic", "Punjabi Gurmukhi")
         val layoutSpinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, layouts)
-            setSelection(layouts.indexOf(prefs.getString("typing_layout", "English QWERTY")).coerceAtLeast(0))
+            setSelection(layouts.indexOf(prefs.getString("typing_layout", "English (India)")).coerceAtLeast(0))
         }
         layoutSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
@@ -97,6 +110,14 @@ class MainActivity : Activity() {
             }
         }
         content.addView(layoutSpinner)
+        content.addView(action("Add selected language to keyboard") {
+            prefs.edit().putString("typing_layout", layouts[layoutSpinner.selectedItemPosition]).apply()
+            Toast.makeText(this, "Selected: " + layouts[layoutSpinner.selectedItemPosition], Toast.LENGTH_SHORT).show()
+        })
+        content.addView(TextView(this).apply {
+            text = "Offline language-model downloads are not bundled yet. Listed layouts work locally; downloadable translation packs are still in development."
+            textSize = 12f; setTextColor(0xFF687080.toInt())
+        })
         content.addView(Switch(this).apply {
             text = "Double-space inserts period"
             setTextColor(0xFF343946.toInt())
@@ -109,6 +130,12 @@ class MainActivity : Activity() {
             setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("number_row", checked).apply() }
         })
 
+        content.addView(section("AI Assistant & API key"))
+        content.addView(action("Open AI setup / paste API key") { showAiSetupDialog() })
+        content.addView(action("Clear saved API key") {
+            SecretStore.save(this, "")
+            Toast.makeText(this, "API key cleared. Paste a replacement whenever needed.", Toast.LENGTH_LONG).show()
+        })
         content.addView(section("Translation & AI provider"))
         content.addView(TextView(this).apply {
             text = "When you tap Translate, NEXA sends the selected text and, only if local learning is enabled, up to 30 frequently used words as wording hints. Online use is off until you enable consent below."
@@ -198,12 +225,54 @@ class MainActivity : Activity() {
 
         content.addView(section("Current feature status"))
         content.addView(TextView(this).apply {
-            text = "Working: basic English QWERTY, shift, symbols, backspace, emoji, clipboard paste and local clipboard history (up to 50 items, captured only while the keyboard is visible with sensitive-pattern filtering), adjustable height, Light/Dark/Ocean themes and optional local word-count learning. Online English/Kashmiri-to-Hinglish translation requires a configured provider, selected text and consent. Kashmiri quality depends on the provider/model. Offline Kashmiri translation, full AI writing studio, voice typing, swipe typing and advanced autocorrect are not yet included."
+            text = "Working: local contextual next-word suggestions, basic English and script-mapped layouts, emoji panel, clipboard history, adjustable keyboard and key sizes, keyboard themes and encrypted API-key setup. Offline language-model downloads, full AI writing actions, voice typing, swipe typing and advanced prediction models remain in development."
             textSize = 14f; setTextColor(0xFF687080.toInt()); setPadding(0, dp(4), 0, dp(14))
         })
         setContentView(ScrollView(this).apply { addView(content) })
+        if (intent.getStringExtra("open_section") == "ai") showAiSetupDialog()
     }
 
+    private fun sizeSeek(key: String, min: Int, max: Int, fallback: Int): SeekBar = SeekBar(this).apply {
+        this.max = max - min
+        progress = (prefs.getInt(key, fallback) - min).coerceIn(0, this.max)
+        setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) { if (fromUser) prefs.edit().putInt(key, p + min).apply() }
+            override fun onStartTrackingTouch(s: SeekBar?) {}
+            override fun onStopTrackingTouch(s: SeekBar?) {}
+        })
+    }
+    private fun showAiSetupDialog() {
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), dp(4)) }
+        val provider = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Gemini", "OpenAI-compatible (GPT / Grok / custom)"))
+            setSelection(if (prefs.getString("ai_provider", "Gemini") == "Gemini") 0 else 1)
+        }
+        val model = EditText(this).apply { hint = "Model name"; setSingleLine(true); setText(prefs.getString("ai_model", "gemini-2.0-flash")) }
+        val key = EditText(this).apply { hint = "Paste API key here"; setSingleLine(true); inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD }
+        val reveal = Switch(this).apply {
+            text = "Show API key"
+            setOnCheckedChangeListener { _, show ->
+                key.inputType = android.text.InputType.TYPE_CLASS_TEXT or if (show) android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD else android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                key.setSelection(key.text.length)
+            }
+        }
+        val endpoint = EditText(this).apply { hint = "API endpoint"; setSingleLine(true); setText(prefs.getString("ai_endpoint", "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent")) }
+        panel.addView(TextView(this).apply { text = "Provider" }); panel.addView(provider)
+        panel.addView(model); panel.addView(key); panel.addView(reveal); panel.addView(endpoint)
+        android.app.AlertDialog.Builder(this).setTitle("NEXA AI setup").setView(panel)
+            .setNegativeButton("Cancel", null)
+            .setNeutralButton("Clear key") { _, _ -> SecretStore.save(this, ""); Toast.makeText(this, "Key cleared. Paste a new one when needed.", Toast.LENGTH_LONG).show() }
+            .setPositiveButton("Save securely") { _, _ ->
+                val gemini = provider.selectedItemPosition == 0
+                val m = model.text.toString().trim().ifBlank { if (gemini) "gemini-2.0-flash" else "gpt-4o-mini" }
+                val defaultEndpoint = if (gemini) "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent" else "https://api.openai.com/v1/chat/completions"
+                prefs.edit().putString("ai_provider", if (gemini) "Gemini" else "OpenAI-compatible")
+                    .putString("ai_model", m).putString("ai_endpoint", endpoint.text.toString().trim().ifBlank { defaultEndpoint })
+                    .putBoolean("online_translation_consent", true).apply()
+                if (key.text.isNotBlank()) SecretStore.save(this, key.text.toString().trim())
+                Toast.makeText(this, "API key saved encrypted on this device", Toast.LENGTH_LONG).show()
+            }.show()
+    }
     private fun section(title: String) = TextView(this).apply {
         text = title; textSize = 17f; typeface = android.graphics.Typeface.DEFAULT_BOLD
         setTextColor(0xFF202532.toInt()); setPadding(0, dp(20), 0, dp(8))
