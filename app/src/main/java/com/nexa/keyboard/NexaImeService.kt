@@ -14,6 +14,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.text.Editable
@@ -216,10 +217,11 @@ class NexaImeService : InputMethodService() {
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
         fun moveCursor(delta: Int, select: Boolean) {
             val connection = currentInputConnection ?: return
-            val before = connection.getTextBeforeCursor(10000, 0)?.length ?: return
-            val after = connection.getTextAfterCursor(10000, 0)?.length ?: 0
-            val current = before.coerceIn(0, before + after)
-            val target = (current + delta).coerceIn(0, before + after)
+            val extracted = connection.getExtractedText(ExtractedTextRequest(), 0) ?: return
+            val current = extracted.startOffset + extracted.selectionEnd
+            val lower = extracted.startOffset
+            val upper = extracted.startOffset + extracted.text.length
+            val target = (current + delta).coerceIn(lower, upper)
             connection.setSelection(if (select) current else target, target)
         }
         row.addView(key("◀", 16f, true) { moveCursor(-1, false) },
