@@ -15,7 +15,7 @@ object UnicodeFontMapper {
                 "Bold Italic" -> mapRange(ch, 'A', 0x1D468) ?: mapRange(ch, 'a', 0x1D482)
                 "Script" -> mapRange(ch, 'A', 0x1D49C) ?: mapRange(ch, 'a', 0x1D4B6)
                 "Gothic" -> mapRange(ch, 'A', 0x1D504) ?: mapRange(ch, 'a', 0x1D51E)
-                "Bubble" -> mapRange(ch, 'A', 0x24B6) ?: mapRange(ch, 'a', 0x24D0) ?: mapRange(ch, '0', 0x24EA)
+                "Bubble" -> mapRange(ch, 'A', 0x24B6) ?: mapRange(ch, 'a', 0x24D0) ?: if (ch == '0') 0x24EA else if (ch in '1'..'9') 0x2460 + (ch - '1') else null
                 "Monospace" -> mapRange(ch, 'A', 0x1D670) ?: mapRange(ch, 'a', 0x1D68A) ?: mapRange(ch, '0', 0x1D7F6)
                 "Fullwidth" -> when { ch in '!'..'~' -> ch.code + 0xFEE0; ch == ' ' -> 0x3000; else -> null }
                 "Double-Struck" -> mapRange(ch, 'A', 0x1D538) ?: mapRange(ch, 'a', 0x1D552) ?: mapRange(ch, '0', 0x1D7D8)
@@ -32,7 +32,9 @@ object UnicodeFontMapper {
     }
 
     private fun mapRange(ch: Char, start: Char, target: Int): Int? =
-        if (ch in start..(start + 25)) target + (ch - start) else if (start == '0' && ch in '0'..'9') target + (ch - '0') else null
+        if (start == '0') {
+            if (ch in '0'..'9') target + (ch - '0') else null
+        } else if (ch in start..(start + 25)) target + (ch - start) else null
 
     private val smallCaps = mapOf(
         'a' to 0x1D00, 'b' to 0x0299, 'c' to 0x1D04, 'd' to 0x1D05, 'e' to 0x1D07,
