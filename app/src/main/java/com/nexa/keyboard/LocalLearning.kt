@@ -62,9 +62,9 @@ object LocalLearning {
         val learnedEnabled = context.getSharedPreferences("nexa_settings", Context.MODE_PRIVATE).getBoolean("local_learning_enabled", false)
         val learned = if (learnedEnabled) topWords(context, 80) else emptyList()
         val candidates = if (p.isNotEmpty()) {
-            learned + dictionary
+            PersonalDictionary.all(context) + learned + dictionary
         } else {
-            contextWords + learned + listOf("I", "you", "the", "and", "is", "to", "for", "that", "with", "will", "can", "have")
+            contextWords + PersonalDictionary.all(context) + learned + listOf("I", "you", "the", "and", "is", "to", "for", "that", "with", "will", "can", "have")
         }
         return candidates.distinct().filter { candidate ->
             if (p.isNotEmpty()) candidate.startsWith(p, ignoreCase = true) && !candidate.equals(p, true)
