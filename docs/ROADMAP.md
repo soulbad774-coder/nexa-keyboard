@@ -46,7 +46,8 @@
 ## Phase 4 — Appearance and ergonomics
 
 - [ ] Gboard-inspired refined key geometry and adaptive row sizing
-- [x] Basic Light, Dark, Ocean and iOS keyboard themes; AMOLED/custom themes remain
+- [x] Light, Dark, AMOLED, Ocean and iOS keyboard themes; app System appearance follows Android night mode
+- [ ] Custom colors, fonts, key shapes, borders and shadows
 - [ ] Custom colors, fonts, key shapes, borders and shadows
 - [ ] Background image through Android Photo Picker
 - [x] Width, height and spacing controls
