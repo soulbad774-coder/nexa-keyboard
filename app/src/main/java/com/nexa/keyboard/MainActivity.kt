@@ -140,6 +140,12 @@ class MainActivity : Activity() {
             textSize = 12f; setTextColor(0xFF687080.toInt())
         })
         content.addView(Switch(this).apply {
+            text = "Basic offline autocorrect"
+            setTextColor(0xFF343946.toInt())
+            isChecked = prefs.getBoolean("offline_autocorrect", true)
+            setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("offline_autocorrect", checked).apply() }
+        })
+        content.addView(Switch(this).apply {
             text = "Double-space inserts period"
             setTextColor(0xFF343946.toInt())
             isChecked = prefs.getBoolean("double_space_period", true)
