@@ -6,6 +6,8 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
+import android.os.Handler
+import android.os.Looper
 import android.text.InputType
 import android.view.Gravity
 import android.view.MotionEvent
@@ -15,6 +17,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -28,6 +31,8 @@ class NexaImeService : InputMethodService() {
     private var dragStartHeight = 0
     private var spaceDownX = 0f
     private var spaceDownY = 0f
+    private val worker = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
     private val prefs by lazy { getSharedPreferences("nexa_settings", Context.MODE_PRIVATE) }
     private val density get() = resources.displayMetrics.density
     private fun dp(v: Int) = (v * density).roundToInt()
@@ -45,9 +50,12 @@ class NexaImeService : InputMethodService() {
         privateField = (inputClass == InputType.TYPE_CLASS_TEXT &&
             (variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
              variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
-             variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) ||
+             variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
+             variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
+             variation == InputType.TYPE_TEXT_VARIATION_URI)) ||
             (inputClass == InputType.TYPE_CLASS_NUMBER &&
-             variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+             variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD) ||
+            ((info?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
         shifted = (inputType and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) != 0
         emojiMode = false
         symbols = false
@@ -83,38 +91,33 @@ class NexaImeService : InputMethodService() {
             }
         }
         root.addView(handle, LinearLayout.LayoutParams(-1, dp(18)))
-
         val toolbar = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
         listOf("☺", "▤", "⇄", "AI").forEach { label ->
             toolbar.addView(key(label, 15f, false) {
                 when (label) {
                     "☺" -> { emojiMode = !emojiMode; symbols = false; refreshKeyboard() }
                     "▤" -> pasteClipboard()
-                    "⇄" -> showTranslateInfo()
+                    "⇄" -> translateSelection()
                     "AI" -> showAiInfo()
                 }
             }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
         }
         root.addView(toolbar)
-
-        if (emojiMode) {
-            addEmojiPanel(root)
-            return root
-        }
+        if (emojiMode) { addEmojiPanel(root); return root }
 
         root.addView(TextView(this).apply {
-            text = if (privateField) "Private field • learning disabled" else "NEXA"
+            text = if (privateField) "Private field • learning disabled" else "NEXA • English QWERTY"
             textSize = 11f; gravity = Gravity.CENTER; setTextColor(Color.rgb(90, 99, 114))
-        }, LinearLayout.LayoutParams(-1, dp(23)))
+        }, LinearLayout.LayoutParams(-1, dp(21)))
+        addSuggestionRow(root)
 
         val inputClass = currentInputEditorInfo?.inputType?.and(InputType.TYPE_MASK_CLASS) ?: InputType.TYPE_CLASS_TEXT
         when {
             inputClass == InputType.TYPE_CLASS_NUMBER -> addRows(root, listOf("123", "456", "789"), true)
             inputClass == InputType.TYPE_CLASS_PHONE -> addRows(root, listOf("123", "456", "789"), true)
             else -> {
-                if (symbols) {
-                    addRows(root, listOf("1234567890", "@#$%&*-+()", "!\"':;/?"))
-                } else {
+                if (symbols) addRows(root, listOf("1234567890", "@#$%&*-+()", "!\"':;/?"))
+                else {
                     if (prefs.getBoolean("number_row", false)) addRows(root, listOf("1234567890"))
                     addRows(root, listOf("qwertyuiop", "asdfghjkl"))
                     addLetterRow(root, "zxcvbnm")
@@ -123,6 +126,18 @@ class NexaImeService : InputMethodService() {
         }
         addBottomRow(root)
         return root
+    }
+
+    private fun addSuggestionRow(root: LinearLayout) {
+        if (privateField || !prefs.getBoolean("local_learning_enabled", false)) return
+        val words = LocalLearning.topWords(this, 3)
+        if (words.isEmpty()) return
+        val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
+        words.forEach { word ->
+            row.addView(key(word, 13f, true) { commit("$word ") },
+                LinearLayout.LayoutParams(0, dp(29), 1f).apply { setMargins(dp(2), dp(1), dp(2), dp(1)) })
+        }
+        root.addView(row)
     }
 
     private fun addRows(root: LinearLayout, rows: List<String>, numeric: Boolean = false) {
@@ -167,11 +182,10 @@ class NexaImeService : InputMethodService() {
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> { spaceDownX = event.x; spaceDownY = event.y; true }
                 MotionEvent.ACTION_UP -> {
-                    if (abs(event.x - spaceDownX) > dp(35) || abs(event.y - spaceDownY) > dp(30)) {
+                    if (abs(event.x - spaceDownX) > dp(35) || abs(event.y - spaceDownY) > dp(30))
                         (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
-                    } else commit(" ")
-                    v.performClick()
-                    true
+                    else commit(" ")
+                    v.performClick(); true
                 }
                 else -> true
             }
@@ -211,11 +225,7 @@ class NexaImeService : InputMethodService() {
         text = label; textSize = size; gravity = Gravity.CENTER; setTextColor(Color.rgb(32, 37, 48))
         typeface = if (special) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         contentDescription = when (label) {
-            "⌫" -> "Backspace"
-            "⇧" -> "Shift"
-            "?123" -> "Symbols"
-            "↵" -> "Enter"
-            else -> label
+            "⌫" -> "Backspace"; "⇧" -> "Shift"; "?123" -> "Symbols"; "↵" -> "Enter"; else -> label
         }
         background = GradientDrawable().apply {
             setColor(if (special) Color.rgb(190, 199, 213) else Color.rgb(250, 251, 253))
@@ -226,7 +236,14 @@ class NexaImeService : InputMethodService() {
     }
 
     private fun refreshKeyboard() { setInputView(buildKeyboard()) }
-    private fun commit(value: String) { currentInputConnection?.commitText(value, 1) }
+    private fun commit(value: String) {
+        if (!privateField && value.any { it.isWhitespace() || it in ".,!?;:" }) {
+            val before = currentInputConnection?.getTextBeforeCursor(80, 0)?.toString().orEmpty()
+            val word = Regex("[\\p{L}]{2,32}$").find(before)?.value
+            if (word != null) LocalLearning.record(this, word, currentInputEditorInfo)
+        }
+        currentInputConnection?.commitText(value, 1)
+    }
     private fun deleteOne() {
         val connection = currentInputConnection ?: return
         val selected = connection.getSelectedText(0)
@@ -242,17 +259,43 @@ class NexaImeService : InputMethodService() {
         } else Toast.makeText(this, "Clipboard is empty", Toast.LENGTH_SHORT).show()
     }
 
-    private fun performEnter() {
-        val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
-        if (action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED) {
-            currentInputConnection?.performEditorAction(action)
-        } else commit("\n")
+    private fun translateSelection() {
+        if (privateField) {
+            Toast.makeText(this, "Translation is disabled in private fields.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val connection = currentInputConnection ?: return
+        val selected = connection.getSelectedText(0)?.toString()?.trim().orEmpty()
+        if (selected.isBlank()) {
+            Toast.makeText(this, "Select the English or Kashmiri text first, then tap Translate.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val sourceLanguage = prefs.getString("translation_source_language", "English") ?: "English"
+        Toast.makeText(this, "Translating selected text…", Toast.LENGTH_SHORT).show()
+        worker.execute {
+            val result = TranslationClient.translate(this, selected, sourceLanguage)
+            main.post {
+                if (!isInputViewShown) return@post
+                if (result.text != null) {
+                    connection.commitText(result.text, 1)
+                    Toast.makeText(this, "Hinglish translation inserted", Toast.LENGTH_SHORT).show()
+                } else Toast.makeText(this, result.error ?: "Translation failed", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
-    private fun showTranslateInfo() {
-        Toast.makeText(this, "Translation is not available in this foundation build. No text is sent online.", Toast.LENGTH_SHORT).show()
+    private fun performEnter() {
+        val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
+        if (action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED)
+            currentInputConnection?.performEditorAction(action)
+        else commit("\n")
     }
     private fun showAiInfo() {
-        Toast.makeText(this, "AI Writing Studio is not available yet. No text is sent online.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "AI Writing Studio is planned; translation is available from the ⇄ button.", Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onDestroy() {
+        worker.shutdown()
+        super.onDestroy()
     }
 }
