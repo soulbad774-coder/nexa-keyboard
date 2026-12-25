@@ -1,0 +1,95 @@
+# NEXA Keyboard Development Roadmap
+
+## Phase 1 — Functional foundation
+
+- [x] Launchable app; no sign-in or signup
+- [x] Android InputMethodService registration
+- [x] Basic English QWERTY text insertion
+- [x] Shift, symbols, backspace and editor action key
+- [x] Quick emoji insertion panel
+- [x] Explicit user-triggered system clipboard paste
+- [x] Adjustable keyboard height and draggable resize handle
+- [x] Number-row preference
+- [x] Password-field detection; no typing-learning persistence
+- [x] Offline and Hybrid product flavors
+- [ ] Verify both APK builds and install on physical Android devices
+- [ ] Accessibility, landscape and small-screen polish
+
+## Phase 2 — Language engine
+
+- [ ] English, Hindi and Hinglish typing
+- [ ] Kashmiri Arabic-based, Devanagari and Roman modes
+- [ ] Kashmiri-specific Unicode characters and native-speaker-validated data
+- [ ] Urdu, Arabic, Punjabi, Bengali, Marathi, Gujarati, Tamil, Telugu, Malayalam, French, Spanish, German and Russian packs
+- [ ] Modular offline dictionaries, transliteration and script conversion where reliable
+- [ ] Language selection and installed-pack management
+
+## Phase 3 — Typing intelligence
+
+- [ ] Word and next-word suggestions
+- [ ] Autocorrect and personal dictionary
+- [ ] Context-aware suggestions and shortcuts
+- [ ] Double-space punctuation and capitalization
+- [ ] Cursor movement and selection assistance
+- [ ] One-handed and floating layouts
+- [ ] Swipe typing feasibility evaluation
+
+## Phase 4 — Appearance and ergonomics
+
+- [ ] Gboard-inspired refined key geometry and adaptive row sizing
+- [ ] Light, dark, AMOLED and custom themes
+- [ ] Custom colors, fonts, key shapes, borders and shadows
+- [ ] Background image through Android Photo Picker
+- [ ] Width, height and spacing controls
+- [ ] Sound and vibration controls
+
+## Phase 5 — Clipboard and privacy
+
+- [ ] Local clipboard history (up to 500 entries)
+- [ ] Search, pin, favorites, expiry and clear controls
+- [ ] Sensitive data and OTP filtering
+- [ ] Incognito mode
+- [ ] Strict password-field and sensitive-editor behavior
+- [ ] Respect Android clipboard access and background restrictions
+
+## Phase 6 — AI and translation
+
+- [ ] AI Writing Studio with arbitrary custom prompts
+- [ ] Grammar, rewrite, tone and smart replies
+- [ ] Natural translation and supported offline phrase packs
+- [ ] Asynchronous requests and offline fallback
+- [ ] Explicit consent before sending selected text to a provider
+
+## Phase 7 — Provider manager
+
+- [ ] Gemini, OpenAI, xAI and custom compatible endpoints
+- [ ] Multiple providers, model selection and priority
+- [ ] Android Keystore-backed credential protection
+- [ ] Connection tests, status and safe error messages
+- [ ] Never commit keys or log typed text/credentials
+
+## Phase 8 — Offline intelligence
+
+- [ ] Efficient local prediction models
+- [ ] Quantized on-device models only where useful
+- [ ] Local templates and supported grammar/translation
+- [ ] Measure memory, startup and battery costs on budget devices
+
+## Phase 9 — Release
+
+- [ ] Automated unit and instrumentation tests
+- [ ] Physical-device compatibility testing
+- [ ] Security and privacy review
+- [ ] Performance profiling
+- [ ] Signed Offline and Hybrid release APKs
+- [ ] Installation, provider setup and release documentation
+
+## Non-negotiable product requirements
+
+- No account, sign-in or signup.
+- Offline APK must not declare INTERNET permission.
+- Hybrid online processing is opt-in and clearly disclosed.
+- No fake AI or fake feature-completion claims.
+- No hardcoded API credentials.
+- Keyboard input must remain responsive if network services fail.
+- Kashmiri must use validated Kashmiri data, not an Urdu dictionary relabeled as Kashmiri.
