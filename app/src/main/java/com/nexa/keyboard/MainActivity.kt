@@ -94,11 +94,11 @@ class MainActivity : Activity() {
         content.addView(sizeSeek("toolbar_height", 24, 48, 32))
         content.addView(section("Languages & layouts"))
         content.addView(TextView(this).apply {
-            text = "Select a typing layout. English (India) uses the English QWERTY layout with India locale. Script-mapped layouts are basic phonetic mappings, not full transliteration engines."
+            text = "Select a typing layout. Hinglish (Roman) and Kashmiri (Roman) use Latin QWERTY with language-aware word suggestions. Script-mapped layouts are basic phonetic mappings, not full transliteration engines."
             textSize = 13f; setTextColor(0xFF687080.toInt())
         })
         content.addView(fieldLabel("Typing layout"))
-        val layouts = listOf("English (India)", "English QWERTY", "Hindi Devanagari", "Kashmiri Devanagari", "Kashmiri Arabic", "Urdu Arabic", "Punjabi Gurmukhi")
+        val layouts = listOf("English (India)", "English QWERTY", "Hinglish (Roman)", "Kashmiri (Roman)", "Hindi Devanagari", "Kashmiri Devanagari", "Kashmiri Arabic", "Urdu Arabic", "Punjabi Gurmukhi")
         val layoutSpinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, layouts)
             setSelection(layouts.indexOf(prefs.getString("typing_layout", "English (India)")).coerceAtLeast(0))
