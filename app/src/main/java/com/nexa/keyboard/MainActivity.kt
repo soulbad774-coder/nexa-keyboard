@@ -300,7 +300,7 @@ class MainActivity : Activity() {
             }
         })
         content.addView(TextView(this).apply {
-            text = "Learning stores word counts only, not complete messages. Password, email and sensitive fields are excluded. Learning is off by default."
+            text = "Learning stores individual word counts and adjacent-word frequency pairs only, never complete messages. This powers personal next-word suggestions on this device. Password, email and sensitive fields are excluded. Learning is off by default."
             textSize = 13f; setTextColor(0xFF687080.toInt())
         })
         content.addView(action("Clear learned words") {
