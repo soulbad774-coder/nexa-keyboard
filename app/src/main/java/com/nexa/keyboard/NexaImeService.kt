@@ -390,6 +390,15 @@ class NexaImeService : InputMethodService() {
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("open_section", "languages"))
     }
     private fun commit(value: String) {
+        if (!privateField && value == " " && prefs.getBoolean("offline_autocorrect", true)) {
+            val before = currentInputConnection?.getTextBeforeCursor(48, 0)?.toString().orEmpty()
+            val lastWord = Regex("[A-Za-z']+$").find(before)?.value
+            val correction = lastWord?.let { LocalLearning.correctWord(it) }
+            if (correction != null && correction != lastWord) {
+                currentInputConnection?.deleteSurroundingText(lastWord.length, 0)
+                currentInputConnection?.commitText(correction, 1)
+            }
+        }
         if (!privateField && value.any { it.isWhitespace() || it in ".,!?;:" }) {
             val before = currentInputConnection?.getTextBeforeCursor(80, 0)?.toString().orEmpty()
             val word = Regex("[A-Za-z]{2,32}$").find(before)?.value
