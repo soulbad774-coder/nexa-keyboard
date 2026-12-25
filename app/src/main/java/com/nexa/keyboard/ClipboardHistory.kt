@@ -2,6 +2,8 @@ package com.nexa.keyboard
 
 import android.content.Context
 import android.net.Uri
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
@@ -31,21 +33,15 @@ object ClipboardHistory {
     fun addImage(context: Context, uri: Uri) {
         try {
             val folder = File(context.filesDir, "clipboard_images").apply { mkdirs() }
-            val target = File(folder, "clip_${System.currentTimeMillis()}.jpg")
-            val input = context.contentResolver.openInputStream(uri) ?: return
-            input.use { source ->
-                target.outputStream().use { output ->
-                    val buffer = ByteArray(8192)
-                    var total = 0L
-                    while (true) {
-                        val count = source.read(buffer)
-                        if (count <= 0) break
-                        total += count
-                        if (total > 8L * 1024 * 1024) { target.delete(); return }
-                        output.write(buffer, 0, count)
-                    }
-                }
-            }
+            val target = File(folder, "clip_${System.currentTimeMillis()}.png")
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2048) sample *= 2
+            val options = BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
+            val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) } ?: return
+            target.outputStream().use { output -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, output) }
+            bitmap.recycle()
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val entries = decode(prefs.getString(KEY_ITEMS, "[]")).toMutableList()
             entries.add(0, Entry("Screenshot", false, System.currentTimeMillis(), target.absolutePath))
