@@ -141,6 +141,7 @@ class MainActivity : Activity() {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = "image/*"
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
             }
             startActivityForResult(picker, 9022)
         })
@@ -603,20 +604,29 @@ class MainActivity : Activity() {
                 Toast.makeText(this, "Could not save gallery image permission.", Toast.LENGTH_LONG).show()
             }
         } else if (requestCode == 9022 && resultCode == RESULT_OK) {
-            val uri = data?.data ?: return
             try {
-                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val uris = mutableListOf<Uri>()
+                data?.clipData?.let { clip ->
+                    for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let { uris.add(it) }
+                }
+                if (uris.isEmpty()) data?.data?.let { uris.add(it) }
+                if (uris.isEmpty()) return
                 val folder = File(filesDir, "sticker_packs").apply { mkdirs() }
-                val target = File(folder, "custom.png")
-                contentResolver.openInputStream(uri)?.use { input ->
-                    val bitmap = android.graphics.BitmapFactory.decodeStream(input) ?: throw IllegalArgumentException("Unsupported image")
+                var imported = 0
+                uris.take(30).forEachIndexed { index, uri ->
+                    try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+                    val bitmap = contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) }
+                        ?: return@forEachIndexed
+                    val name = if (index == 0) "custom.png" else "custom_${System.currentTimeMillis()}_$index.png"
+                    val target = File(folder, name)
                     target.outputStream().use { output -> bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output) }
                     bitmap.recycle()
+                    imported++
                 }
-                prefs.edit().putBoolean("custom_sticker_imported", target.exists()).apply()
-                Toast.makeText(this, "Custom sticker imported. Open NEXA keyboard → Emoji → Stickers → Import.", Toast.LENGTH_LONG).show()
+                prefs.edit().putBoolean("custom_sticker_imported", imported > 0).apply()
+                Toast.makeText(this, "$imported sticker image(s) imported. Open NEXA → Emoji → Stickers → Import.", Toast.LENGTH_LONG).show()
             } catch (_: Exception) {
-                Toast.makeText(this, "Could not import that image.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Could not import those images.", Toast.LENGTH_LONG).show()
             }
         }
     }
