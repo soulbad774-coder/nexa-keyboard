@@ -15,12 +15,12 @@ object TranslationClient {
         if (!prefs.getBoolean("online_translation_consent", false)) {
             return Result(error = "Online translation is off. Enable it in NEXA settings first.")
         }
-        val key = SecretStore.read(context)?.takeIf { it.isNotBlank() }
+        val config = AiConfigStore.read(context)
+        val key = config.apiKey.takeIf { it.isNotBlank() }
             ?: return Result(error = "Add an API key in NEXA settings first.")
-        val provider = prefs.getString("ai_provider", "Gemini") ?: "Gemini"
-        val model = prefs.getString("ai_model", if (provider == "Gemini") "gemini-2.0-flash" else "gpt-4o-mini")
-            ?: "gemini-2.0-flash"
-        val endpoint = prefs.getString("ai_endpoint", "")?.trim().orEmpty()
+        val provider = config.providerPreset
+        val model = config.modelName
+        val endpoint = config.endpointUrl
         if (endpoint.isBlank()) return Result(error = "Add the provider endpoint in NEXA settings.")
         if (!endpoint.startsWith("https://", ignoreCase = true))
             return Result(error = "For API-key safety, use an HTTPS provider endpoint.")
@@ -32,7 +32,7 @@ object TranslationClient {
             "The user's frequently used words are: " + learnedWords.take(30).joinToString(", ") +
             ". Prefer these familiar words naturally when they fit the meaning; never force them or change meaning. Text: " + source
         return try {
-            val isGemini = provider == "Gemini"
+            val isGemini = endpoint.contains(":generateContent", ignoreCase = true)
             val urlText = if (isGemini) {
                 val base = endpoint.replace("{model}", model)
                 (if (base.contains("?")) "$base&key=" else "$base?key=") + URLEncoder.encode(key, "UTF-8")
@@ -89,11 +89,12 @@ fun write(context: Context, instruction: String, source: String): TranslationCli
     val prefs = context.getSharedPreferences("nexa_settings", Context.MODE_PRIVATE)
     if (!prefs.getBoolean("online_translation_consent", false))
         return TranslationClient.Result(error = "Online AI is off. Enable the consent switch in NEXA settings first.")
-    val key = SecretStore.read(context)?.takeIf { it.isNotBlank() }
+    val config = AiConfigStore.read(context)
+    val key = config.apiKey.takeIf { it.isNotBlank() }
         ?: return TranslationClient.Result(error = "Add an API key in NEXA settings first.")
-    val provider = prefs.getString("ai_provider", "Gemini") ?: "Gemini"
-    val model = prefs.getString("ai_model", if (provider == "Gemini") "gemini-2.0-flash" else "gpt-4o-mini") ?: "gemini-2.0-flash"
-    val endpoint = prefs.getString("ai_endpoint", "")?.trim().orEmpty()
+    val provider = config.providerPreset
+    val model = config.modelName
+    val endpoint = config.endpointUrl
     if (endpoint.isBlank()) return TranslationClient.Result(error = "Add the provider endpoint in NEXA settings.")
     if (!endpoint.startsWith("https://", ignoreCase = true))
         return TranslationClient.Result(error = "For API-key safety, use an HTTPS provider endpoint.")
@@ -101,7 +102,7 @@ fun write(context: Context, instruction: String, source: String): TranslationCli
         "Return only the finished text, with no prefatory explanation or markdown fences unless the task asks for formatting. " +
         "Preserve the user's intended meaning, names and facts. Text:\\n$source"
     return try {
-        val isGemini = provider == "Gemini"
+        val isGemini = endpoint.contains(":generateContent", ignoreCase = true)
         val urlText = if (isGemini) {
             val base = endpoint.replace("{model}", model)
             (if (base.contains("?")) "$base&key=" else "$base?key=") + URLEncoder.encode(key, "UTF-8")
@@ -205,14 +206,14 @@ fun testProvider(
     keyInput: String
 ): TranslationClient.Result {
     val model = modelInput.trim().ifBlank { if (provider == "Gemini") "gemini-2.0-flash" else "gpt-4o-mini" }
-    val endpoint = endpointInput.trim()
-    val key = keyInput.trim().ifBlank { SecretStore.read(context).orEmpty() }
+    val endpoint = AiConfigStore.normalizeEndpoint(endpointInput)
+    val key = keyInput.trim().ifBlank { AiConfigStore.read(context).apiKey }
     if (key.isBlank()) return TranslationClient.Result(error = "Enter an API key first.")
     if (endpoint.isBlank()) return TranslationClient.Result(error = "Enter the provider endpoint first.")
     if (!endpoint.startsWith("https://", ignoreCase = true))
         return TranslationClient.Result(error = "For API-key safety, use an HTTPS provider endpoint.")
     return try {
-        val isGemini = provider == "Gemini"
+        val isGemini = endpoint.contains(":generateContent", ignoreCase = true)
         val urlText = if (isGemini) {
             val base = endpoint.replace("{model}", model)
             (if (base.contains("?")) "$base&key=" else "$base?key=") + URLEncoder.encode(key, "UTF-8")
