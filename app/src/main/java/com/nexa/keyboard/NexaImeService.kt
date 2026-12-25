@@ -298,7 +298,7 @@ class NexaImeService : InputMethodService() {
             isMotionEventSplittingEnabled = true
             orientation = LinearLayout.VERTICAL
             setPadding(dp(9), dp(2), dp(9), dp(7))
-            setBackgroundColor(palette.background)
+            setBackgroundColor(prefs.getInt("custom_background_color", palette.background))
             val width = (resources.displayMetrics.widthPixels * (prefs.getInt("keyboard_width_percent", 100).coerceIn(70, 100) / 100f)).toInt()
             val alignment = when (prefs.getString("one_handed_mode", "Center")) { "Left" -> Gravity.LEFT or Gravity.CENTER_VERTICAL; "Right" -> Gravity.RIGHT or Gravity.CENTER_VERTICAL; else -> Gravity.CENTER }
             val desiredHeight = if (panelMode == "ai" || panelMode == "translate" || emojiMode)
@@ -1074,7 +1074,7 @@ class NexaImeService : InputMethodService() {
             android.content.res.ColorStateList.valueOf(if (darkTheme) Color.argb(55, 255, 255, 255) else Color.argb(45, 25, 35, 55)),
             GradientDrawable().apply {
             val actionKey = label == "?123" || label == "ABC" || label in listOf("Go", "Next", "Done", "↵", "➤", "⌕")
-            val base = if (actionKey) palette.accent else if (special) palette.specialKey else palette.key
+            val base = if (actionKey) prefs.getInt("custom_accent_color", palette.accent) else if (special) prefs.getInt("custom_accent_color", palette.specialKey) else prefs.getInt("custom_key_color", palette.key)
             val opacity = prefs.getInt("key_opacity", if (theme.contains("Transparent") || theme.contains("Glass")) 55 else 100).coerceIn(0, 100)
             setColor(Color.argb((Color.alpha(base) * opacity / 100f).toInt(), Color.red(base), Color.green(base), Color.blue(base)))
             cornerRadius = dp(if (actionKey || label.isBlank() || prefs.getString("key_shape", "Rounded") == "Pill") 25 else 10).toFloat()
@@ -1651,6 +1651,46 @@ class NexaImeService : InputMethodService() {
             }
             body.addView(row)
         }
+        fun colorEditor(label: String, prefKey: String, defaultColor: Int) {
+            var red = Color.red(prefs.getInt(prefKey, defaultColor))
+            var green = Color.green(prefs.getInt(prefKey, defaultColor))
+            var blue = Color.blue(prefs.getInt(prefKey, defaultColor))
+            val swatch = TextView(this).apply {
+                textSize = 12f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                setPadding(dp(4), dp(5), dp(4), dp(5))
+            }
+            fun saveColor() {
+                val color = Color.rgb(red, green, blue)
+                prefs.edit().putInt(prefKey, color).apply()
+                swatch.text = "$label  •  #%02X%02X%02X".format(red, green, blue)
+                swatch.setBackgroundColor(color)
+            }
+            saveColor()
+            body.addView(swatch, LinearLayout.LayoutParams(-1, dp(30)))
+            listOf("Red", "Green", "Blue").forEachIndexed { index, channel ->
+                val initial = when (index) { 0 -> red; 1 -> green; else -> blue }
+                body.addView(TextView(this).apply {
+                    text = "$label $channel"
+                    textSize = 10f
+                    setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY)
+                })
+                body.addView(android.widget.SeekBar(this).apply {
+                    max = 255
+                    progress = initial
+                    setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                        override fun onProgressChanged(bar: android.widget.SeekBar?, value: Int, fromUser: Boolean) {
+                            if (!fromUser) return
+                            when (index) { 0 -> red = value; 1 -> green = value; else -> blue = value }
+                            saveColor()
+                        }
+                        override fun onStartTrackingTouch(bar: android.widget.SeekBar?) {}
+                        override fun onStopTrackingTouch(bar: android.widget.SeekBar?) {}
+                    })
+                }, LinearLayout.LayoutParams(-1, dp(28)))
+            }
+        }
         when (customizerTab) {
             "Background" -> panelButton(body, "Choose background image in NEXA app") {
                 val launch = packageManager.getLaunchIntentForPackage(packageName)
@@ -1662,7 +1702,17 @@ class NexaImeService : InputMethodService() {
                 prefs.edit().putString("key_shape", shapes[(shapes.indexOf(current).coerceAtLeast(0) + 1) % shapes.size]).apply()
                 refreshKeyboard()
             }
-            "Color" -> panelButton(body, "Current palette: $theme • tap a theme above to change") { }
+            "Color" -> {
+                colorEditor("Keyboard background", "custom_background_color", palette.background)
+                colorEditor("Normal keys", "custom_key_color", palette.key)
+                colorEditor("Accent keys", "custom_accent_color", palette.accent)
+                panelButton(body, "Apply custom colors") { refreshKeyboard() }
+                panelButton(body, "Reset custom colors") {
+                    prefs.edit().remove("custom_background_color").remove("custom_key_color")
+                        .remove("custom_accent_color").apply()
+                    refreshKeyboard()
+                }
+            }
             "Sound" -> {
                 val sound = android.widget.CheckBox(this).apply { text = "Key click sound"; isChecked = prefs.getBoolean("key_sounds", false); setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY); setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("key_sounds", checked).apply() } }
                 val haptic = android.widget.CheckBox(this).apply { text = "Haptic feedback"; isChecked = prefs.getBoolean("key_haptics", true); setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY); setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("key_haptics", checked).apply() } }
