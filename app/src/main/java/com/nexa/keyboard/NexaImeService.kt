@@ -42,7 +42,7 @@ class NexaImeService : InputMethodService() {
     private val density get() = resources.displayMetrics.density
     private fun dp(v: Int) = (v * density).roundToInt()
     private val theme get() = prefs.getString("keyboard_theme", "Light") ?: "Light"
-    private val darkTheme get() = theme == "Dark"
+    private val darkTheme get() = theme == "Dark" || theme == "iOS"
     private val keyHeight get() = prefs.getInt("key_height", 38).coerceIn(28, 54)
     private val keyTextScale get() = prefs.getInt("key_text_scale", 100).coerceIn(75, 140) / 100f
     private val keyGap get() = prefs.getInt("key_gap", 1).coerceIn(0, 5)
@@ -207,7 +207,7 @@ class NexaImeService : InputMethodService() {
             symbols = !symbols; emojiMode = false; refreshKeyboard()
         }, LinearLayout.LayoutParams(dp(56), dp(keyHeight + 4)).apply { setMargins(dp(keyGap), dp(1), dp(keyGap), dp(1)) })
         row.addView(key(",", 18f) { commit(",") },
-            LinearLayout.LayoutParams(dp(keyHeight), dp(keyHeight + 4)).apply { setMargins(dp(keyGap), dp(1), dp(keyGap), dp(1)) })
+            LinearLayout.LayoutParams(dp(38), dp(keyHeight + 4)).apply { setMargins(dp(keyGap), dp(1), dp(keyGap), dp(1)) })
         val space = key("Space", 12f) {}
         space.setOnTouchListener { v, event ->
             when (event.action) {
@@ -231,7 +231,7 @@ class NexaImeService : InputMethodService() {
         }
         row.addView(space, LinearLayout.LayoutParams(0, dp(keyHeight + 4), 1f).apply { setMargins(dp(keyGap), dp(1), dp(keyGap), dp(1)) })
         row.addView(key(".", 18f) { commit(".") },
-            LinearLayout.LayoutParams(dp(keyHeight), dp(45)).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
+            LinearLayout.LayoutParams(dp(38), dp(45)).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
         row.addView(key(actionLabel(), 15f, true) { performEnter() },
             LinearLayout.LayoutParams(dp(56), dp(45)).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
         root.addView(row)
@@ -267,7 +267,7 @@ class NexaImeService : InputMethodService() {
             "⌫" -> "Backspace"; "⇧" -> "Shift"; "?123" -> "Symbols"; "↵" -> "Enter"; else -> label
         }
         background = GradientDrawable().apply {
-            setColor(when (theme) { "Dark" -> if (special) Color.rgb(63, 69, 82) else Color.rgb(43, 47, 58); "Ocean" -> if (special) Color.rgb(150, 185, 202) else Color.rgb(239, 248, 252); else -> if (special) Color.rgb(190, 199, 213) else Color.rgb(250, 251, 253) })
+            setColor(when (theme) { "Dark" -> if (special) Color.rgb(63, 69, 82) else Color.rgb(43, 47, 58); "Ocean" -> if (special) Color.rgb(150, 185, 202) else Color.rgb(239, 248, 252); "iOS" -> if (special) Color.rgb(183, 194, 211) else Color.rgb(250, 251, 255); else -> if (special) Color.rgb(190, 199, 213) else Color.rgb(250, 251, 253) })
             cornerRadius = dp(7).toFloat()
         }
         isHapticFeedbackEnabled = true
