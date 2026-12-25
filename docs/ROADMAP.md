@@ -31,7 +31,7 @@
 
 ## Phase 3 — Typing intelligence
 
-- [x] Basic local word suggestions and opt-in adjacent-word next-word learning
+- [x] Basic local word suggestions and opt-in adjacent-word / two-word-context next-word learning
 - [ ] Advanced context-aware next-word ranking and model-backed suggestions
 - [x] Conservative offline typo corrections and personal dictionary
 - [ ] Advanced autocorrect engine
