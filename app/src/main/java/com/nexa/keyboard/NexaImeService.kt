@@ -2,6 +2,7 @@ package com.nexa.keyboard
 
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -30,6 +31,7 @@ class NexaImeService : InputMethodService() {
     private var clipboardMode = false
     private var dragStartY = 0f
     private var dragStartHeight = 0
+    private val suggestionViews = mutableListOf<TextView>()
     private var spaceDownX = 0f
     private var spaceDownY = 0f
     private val worker = Executors.newSingleThreadExecutor()
@@ -41,6 +43,9 @@ class NexaImeService : InputMethodService() {
     private fun dp(v: Int) = (v * density).roundToInt()
     private val theme get() = prefs.getString("keyboard_theme", "Light") ?: "Light"
     private val darkTheme get() = theme == "Dark"
+    private val keyHeight get() = prefs.getInt("key_height", 38).coerceIn(28, 54)
+    private val keyTextScale get() = prefs.getInt("key_text_scale", 100).coerceIn(75, 140) / 100f
+    private val keyGap get() = prefs.getInt("key_gap", 1).coerceIn(0, 5)
 
     override fun onCreate() {
         super.onCreate()
@@ -105,15 +110,16 @@ class NexaImeService : InputMethodService() {
         }
         root.addView(handle, LinearLayout.LayoutParams(-1, dp(18)))
         val toolbar = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
-        listOf("☺", "▤", "⇄", "AI").forEach { label ->
+        listOf("☺", "▤", "⇄", "AI", "⚙").forEach { label ->
             toolbar.addView(key(label, 15f, false) {
                 when (label) {
                     "☺" -> { emojiMode = !emojiMode; symbols = false; refreshKeyboard() }
                     "▤" -> { clipboardMode = !clipboardMode; emojiMode = false; refreshKeyboard() }
                     "⇄" -> translateSelection()
                     "AI" -> showAiInfo()
+                    "⚙" -> openSettings()
                 }
-            }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
+            }, LinearLayout.LayoutParams(0, dp(prefs.getInt("toolbar_height", 32).coerceIn(24, 48)), 1f).apply { setMargins(dp(keyGap), 0, dp(keyGap), 0) })
         }
         root.addView(toolbar)
         if (emojiMode) { addEmojiPanel(root); return root }
@@ -143,15 +149,24 @@ class NexaImeService : InputMethodService() {
     }
 
     private fun addSuggestionRow(root: LinearLayout) {
-        if (privateField || !prefs.getBoolean("local_learning_enabled", false)) return
-        val words = LocalLearning.topWords(this, 3)
-        if (words.isEmpty()) return
+        if (privateField) return
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
-        words.forEach { word ->
-            row.addView(key(word, 13f, true) { commit("$word ") },
-                LinearLayout.LayoutParams(0, dp(29), 1f).apply { setMargins(dp(2), dp(1), dp(2), dp(1)) })
+        suggestionViews.clear()
+        repeat(3) { index ->
+            val item = key("", 13f, true) {
+                val word = suggestionViews.getOrNull(index)?.text?.toString().orEmpty()
+                if (word.isNotBlank()) {
+                    val before = currentInputConnection?.getTextBeforeCursor(80, 0)?.toString().orEmpty()
+                    val prefix = Regex("[A-Za-z]+$").find(before)?.value
+                    if (prefix != null) currentInputConnection?.deleteSurroundingText(prefix.length, 0)
+                    commit("$word ")
+                }
+            }
+            suggestionViews.add(item)
+            row.addView(item, LinearLayout.LayoutParams(0, dp(29), 1f).apply { setMargins(dp(keyGap), dp(1), dp(keyGap), dp(1)) })
         }
         root.addView(row)
+        updateSuggestions()
     }
 
     private fun addRows(root: LinearLayout, rows: List<String>, numeric: Boolean = false) {
@@ -163,7 +178,7 @@ class NexaImeService : InputMethodService() {
                 row.addView(key(value, if (numeric) 20f else 17f) {
                     commit(value)
                     if (shifted && char.isLetter()) { shifted = false; refreshKeyboard() }
-                }, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
+                }, LinearLayout.LayoutParams(0, dp(keyHeight), 1f).apply { setMargins(dp(keyGap), dp(1), dp(keyGap), dp(1)) })
             }
             root.addView(row)
         }
@@ -172,17 +187,17 @@ class NexaImeService : InputMethodService() {
     private fun addLetterRow(root: LinearLayout, letters: String) {
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
         row.addView(key("⇧", 17f, true) { shifted = !shifted; refreshKeyboard() },
-            LinearLayout.LayoutParams(dp(43), dp(38)).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
+            LinearLayout.LayoutParams(dp(43), dp(keyHeight)).apply { setMargins(dp(keyGap), dp(1), dp(keyGap), dp(1)) })
         letters.forEach { char ->
             val mapped = mapLetter(char)
             val value = if (shifted && mapped.length == 1) mapped.uppercase() else mapped
             row.addView(key(value, 18f) {
                 commit(value)
                 if (shifted) { shifted = false; refreshKeyboard() }
-            }, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
+            }, LinearLayout.LayoutParams(0, dp(keyHeight), 1f).apply { setMargins(dp(keyGap), dp(1), dp(keyGap), dp(1)) })
         }
         row.addView(key("⌫", 18f, true) { deleteOne() },
-            LinearLayout.LayoutParams(dp(43), dp(38)).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
+            LinearLayout.LayoutParams(dp(43), dp(keyHeight)).apply { setMargins(dp(keyGap), dp(1), dp(keyGap), dp(1)) })
         root.addView(row)
     }
 
@@ -190,9 +205,9 @@ class NexaImeService : InputMethodService() {
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
         row.addView(key(if (symbols) "ABC" else "?123", 13f, true) {
             symbols = !symbols; emojiMode = false; refreshKeyboard()
-        }, LinearLayout.LayoutParams(dp(56), dp(42)).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
+        }, LinearLayout.LayoutParams(dp(56), dp(keyHeight + 4)).apply { setMargins(dp(keyGap), dp(1), dp(keyGap), dp(1)) })
         row.addView(key(",", 18f) { commit(",") },
-            LinearLayout.LayoutParams(dp(38), dp(42)).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
+            LinearLayout.LayoutParams(dp(keyHeight), dp(keyHeight + 4)).apply { setMargins(dp(keyGap), dp(1), dp(keyGap), dp(1)) })
         val space = key("Space", 12f) {}
         space.setOnTouchListener { v, event ->
             when (event.action) {
@@ -214,9 +229,9 @@ class NexaImeService : InputMethodService() {
                 else -> true
             }
         }
-        row.addView(space, LinearLayout.LayoutParams(0, dp(42), 1f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
+        row.addView(space, LinearLayout.LayoutParams(0, dp(keyHeight + 4), 1f).apply { setMargins(dp(keyGap), dp(1), dp(keyGap), dp(1)) })
         row.addView(key(".", 18f) { commit(".") },
-            LinearLayout.LayoutParams(dp(38), dp(45)).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
+            LinearLayout.LayoutParams(dp(keyHeight), dp(45)).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
         row.addView(key(actionLabel(), 15f, true) { performEnter() },
             LinearLayout.LayoutParams(dp(56), dp(45)).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
         root.addView(row)
@@ -246,7 +261,7 @@ class NexaImeService : InputMethodService() {
     }
 
     private fun key(label: String, size: Float, special: Boolean = false, action: () -> Unit) = TextView(this).apply {
-        text = label; textSize = size; gravity = Gravity.CENTER; setTextColor(if (darkTheme) Color.rgb(242, 244, 248) else Color.rgb(32, 37, 48))
+        text = label; textSize = size * keyTextScale; gravity = Gravity.CENTER; setTextColor(if (darkTheme) Color.rgb(242, 244, 248) else Color.rgb(32, 37, 48))
         typeface = if (special) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         contentDescription = when (label) {
             "⌫" -> "Backspace"; "⇧" -> "Shift"; "?123" -> "Symbols"; "↵" -> "Enter"; else -> label
@@ -275,6 +290,21 @@ class NexaImeService : InputMethodService() {
     }
 
     private fun refreshKeyboard() { setInputView(buildKeyboard()) }
+    private fun updateSuggestions() {
+        if (privateField || suggestionViews.isEmpty()) return
+        val before = currentInputConnection?.getTextBeforeCursor(100, 0)?.toString().orEmpty()
+        val prefix = Regex("[A-Za-z]+$").find(before)?.value.orEmpty()
+        val remainder = if (prefix.isNotEmpty()) before.dropLast(prefix.length) else before
+        val previous = Regex("[A-Za-z]+\\s+$").find(remainder)?.value?.trim().orEmpty()
+        val words = LocalLearning.suggestions(this, prefix, previous, 3)
+        suggestionViews.forEachIndexed { i, view ->
+            view.text = words.getOrNull(i) ?: ""
+            view.visibility = if (view.text.isNullOrBlank()) View.INVISIBLE else View.VISIBLE
+        }
+    }
+    private fun openSettings() {
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("open_section", "languages"))
+    }
     private fun commit(value: String) {
         if (!privateField && value.any { it.isWhitespace() || it in ".,!?;:" }) {
             val before = currentInputConnection?.getTextBeforeCursor(80, 0)?.toString().orEmpty()
@@ -282,6 +312,7 @@ class NexaImeService : InputMethodService() {
             if (word != null) LocalLearning.record(this, word, currentInputEditorInfo)
         }
         currentInputConnection?.commitText(value, 1)
+        main.post { updateSuggestions() }
     }
     private fun deleteOne() {
         val connection = currentInputConnection ?: return
@@ -369,7 +400,7 @@ class NexaImeService : InputMethodService() {
         else commit("\n")
     }
     private fun showAiInfo() {
-        Toast.makeText(this, "AI Writing Studio is planned; translation is available from the ⇄ button.", Toast.LENGTH_SHORT).show()
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("open_section", "ai"))
     }
 
     override fun onDestroy() {
