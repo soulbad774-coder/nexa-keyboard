@@ -16,7 +16,7 @@ One combined Android APK: local/offline typing foundation plus optional provider
 - Gemini and OpenAI-compatible providers (including compatible GPT/Grok endpoints) with configurable endpoint and model.
 - API key encrypted at rest using Android Keystore AES-GCM.
 - Online translation requires a separate user consent toggle and an explicit tap on Translate. Password/private fields are blocked.
-- Optional local typing personalization stores word counts and adjacent-word frequency pairs only, never complete messages; suggestions use locally learned next-word patterns and can be cleared. The top 30 learned words are also passed as vocabulary hints to a translation request after the user explicitly selects text and taps Translate; they are used only to guide wording, never to override meaning. Learning is off by default and excludes sensitive editor types.
+- Optional local typing personalization stores word counts and short two-word context patterns only, never complete messages; suggestions use locally learned next-word patterns and can be cleared. The top 30 learned words are also passed as vocabulary hints to a translation request after the user explicitly selects text and taps Translate; they are used only to guide wording, never to override meaning. Learning is off by default and excludes sensitive editor types.
 
 ## Limitations — not complete
 
