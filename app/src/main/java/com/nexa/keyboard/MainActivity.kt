@@ -178,6 +178,12 @@ class MainActivity : Activity() {
             setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("key_haptics", checked).apply() }
         })
         content.addView(Switch(this).apply {
+            text = "Keyboard click sound"
+            setTextColor(0xFF343946.toInt())
+            isChecked = prefs.getBoolean("key_sounds", false)
+            setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("key_sounds", checked).apply() }
+        })
+        content.addView(Switch(this).apply {
             text = "Show number row"; setTextColor(0xFF343946.toInt())
             isChecked = prefs.getBoolean("number_row", false)
             setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("number_row", checked).apply() }
