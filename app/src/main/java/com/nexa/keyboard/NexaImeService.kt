@@ -1390,7 +1390,7 @@ class NexaImeService : InputMethodService() {
             val p=providers[provider.selectedItemPosition]; val k=keyInput.text.toString().trim().ifBlank { SecretStore.read(this).orEmpty() }
             if(k.isBlank()) { status.text="Paste API key first."; return@setOnClickListener }
             status.text="Loading models…"; load.isEnabled=false
-            worker.execute { val result=fetchAvailableModels(p,k); main.post {
+            worker.execute { val result=fetchAvailableModels(p,k,endpointInput.text.toString()); main.post {
                 if(result.error==null) { val names=result.text.orEmpty().lines().filter { it.isNotBlank() }; models.adapter=android.widget.ArrayAdapter(this@NexaImeService,android.R.layout.simple_spinner_dropdown_item,names); status.text="Loaded ${names.size} models." }
                 else status.text=result.error
                 load.isEnabled=true
