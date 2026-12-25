@@ -1353,75 +1353,65 @@ class NexaImeService : InputMethodService() {
         addInternalKeyboard(root)
     }
     private fun addInlineAiSetupPanel(root: LinearLayout) {
-        addPanelHeader(root, "AI provider setup")
-        val body = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(8),dp(4),dp(8),dp(4)) }
-        val providers=listOf("Gemini","OpenAI","OpenRouter","Groq","Custom OpenAI-compatible","Grok")
-        val provider=android.widget.Spinner(this).apply { adapter=android.widget.ArrayAdapter(this@NexaImeService,android.R.layout.simple_spinner_dropdown_item,providers); setSelection(providers.indexOf(prefs.getString("ai_provider","Gemini")).coerceAtLeast(0)) }
-        val keyInput=EditText(this).apply { hint="Paste API key"; setSingleLine(true); inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; setTextColor(if(darkTheme) Color.WHITE else Color.DKGRAY) }
-        val endpointInput=EditText(this).apply { hint="HTTPS endpoint"; setSingleLine(true); setText(AiConfigStore.read(this@NexaImeService).endpointUrl); setTextColor(if(darkTheme) Color.WHITE else Color.DKGRAY) }
-        val models=android.widget.Spinner(this)
-        val status=TextView(this).apply { text="Paste key, then load models."; textSize=12f; setTextColor(if(darkTheme) Color.WHITE else Color.DKGRAY) }
-        val testStatus=TextView(this).apply { text=""; textSize=12f; setPadding(dp(4),dp(3),dp(4),dp(3)) }
-        val test=key("Test API Key",13f,true) {}
-        val load=key("Load available models",13f,true) {}
-        val save=key("Save provider and model",13f,true) {}
-        test.setOnClickListener {
-            val p = providers[provider.selectedItemPosition]
-            val enteredKey = keyInput.text.toString().trim().ifBlank { SecretStore.read(this).orEmpty() }
-            if (enteredKey.isBlank()) { testStatus.text = "Enter an API key first."; testStatus.setTextColor(Color.RED); return@setOnClickListener }
-            val model = models.selectedItem?.toString()
-                ?: prefs.getString("ai_model", if (p == "Gemini") "gemini-2.0-flash" else "gpt-4o-mini").orEmpty()
-            val defaultEndpoint = when (p) {
-                "Gemini" -> "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-                "OpenAI" -> "https://api.openai.com/v1/chat/completions"
-                "OpenRouter" -> "https://openrouter.ai/api/v1/chat/completions"
-                "Groq" -> "https://api.groq.com/openai/v1/chat/completions"
-                "Grok" -> "https://api.x.ai/v1/chat/completions"
-                else -> ""
+        addPanelHeader(root, "NEXA AI setup")
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4)) }
+        val keyInput = EditText(this).apply {
+            hint = "Paste API key here"; setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY)
+            setText(AiConfigStore.read(this@NexaImeService).apiKey)
+        }
+        val reveal = android.widget.CheckBox(this).apply {
+            text = "Show / hide API key"; setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY)
+            setOnCheckedChangeListener { _, show ->
+                keyInput.inputType = InputType.TYPE_CLASS_TEXT or if (show) InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD else InputType.TYPE_TEXT_VARIATION_PASSWORD
+                keyInput.setSelection(keyInput.text.length)
             }
-            val endpoint = AiConfigStore.normalizeEndpoint(endpointInput.text.toString().ifBlank { defaultEndpoint })
-            test.isEnabled = false
-            testStatus.text = "Testing API key..."
-            testStatus.setTextColor(if (darkTheme) Color.LTGRAY else Color.DKGRAY)
+        }
+        val status = TextView(this).apply { text = "Provider and HTTPS endpoint are detected automatically."; textSize = 12f; setTextColor(if (darkTheme) Color.LTGRAY else Color.DKGRAY) }
+        val paste = key("Paste", 13f, true) {
+            val clip = clipboardManager.primaryClip
+            if (clip != null && clip.itemCount > 0) keyInput.setText(clip.getItemAt(0).coerceToText(this))
+            else status.text = "Clipboard is empty."
+        }
+        val test = key("Test / Check API", 13f, true) {}
+        val save = key("Save API", 13f, true) {}
+        val clear = key("Clear Key", 13f) { AiConfigStore.clearKey(this); keyInput.setText(""); status.text = "API key cleared." }
+        test.setOnClickListener {
+            val enteredKey = keyInput.text.toString().trim()
+            if (enteredKey.isBlank()) { status.text = "Paste an API key first."; return@setOnClickListener }
+            val providerName = AiConfigStore.detectProvider(enteredKey).ifBlank { AiConfigStore.read(this).providerPreset }
+            val model = when (providerName) { "Gemini" -> "gemini-2.0-flash"; "Groq" -> "llama-3.3-70b-versatile"; "OpenRouter" -> "openai/gpt-4o-mini"; "Grok" -> "grok-2-latest"; else -> "gpt-4o-mini" }
+            val endpoint = AiConfigStore.resolveEndpoint(providerName, enteredKey)
+            test.isEnabled = false; status.text = "Testing..."
             worker.execute {
-                val result = testProvider(this, p, model, endpoint, enteredKey)
+                val result = testProvider(this, providerName, model, endpoint, enteredKey)
                 main.post {
-                    if (result.error == null) {
-                        testStatus.text = "✓ API key valid • $p / $model"
-                        testStatus.setTextColor(Color.rgb(35, 160, 90))
-                    } else {
-                        testStatus.text = result.error.orEmpty()
-                        testStatus.setTextColor(Color.rgb(210, 55, 55))
-                    }
+                    status.text = result.error ?: "✓ API Key Valid ($providerName • $model)"
+                    status.setTextColor(if (result.error == null) Color.rgb(35,160,90) else Color.rgb(210,55,55))
+                    AiConfigStore.setLastVerifiedStatus(this, result.error ?: "valid")
                     test.isEnabled = true
                 }
             }
         }
-        load.setOnClickListener {
-            val p=providers[provider.selectedItemPosition]; val k=keyInput.text.toString().trim().ifBlank { SecretStore.read(this).orEmpty() }
-            if(k.isBlank()) { status.text="Paste API key first."; return@setOnClickListener }
-            status.text="Loading models…"; load.isEnabled=false
-            worker.execute { val result=fetchAvailableModels(p,k,endpointInput.text.toString()); main.post {
-                if(result.error==null) { val names=result.text.orEmpty().lines().filter { it.isNotBlank() }; models.adapter=android.widget.ArrayAdapter(this@NexaImeService,android.R.layout.simple_spinner_dropdown_item,names); status.text="Loaded ${names.size} models." }
-                else status.text=result.error
-                load.isEnabled=true
-            } }
-        }
         save.setOnClickListener {
-            val selected=models.selectedItem?.toString().orEmpty()
-            if(selected.isBlank()) { status.text="Load and select a model first."; return@setOnClickListener }
-            val p=providers[provider.selectedItemPosition]
-            val defaultEndpoint=when(p) { "Gemini" -> "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"; "OpenAI" -> "https://api.openai.com/v1/chat/completions"; "OpenRouter" -> "https://openrouter.ai/api/v1/chat/completions"; "Groq" -> "https://api.groq.com/openai/v1/chat/completions"; "Grok" -> "https://api.x.ai/v1/chat/completions"; else -> "" }
-            val endpoint=AiConfigStore.normalizeEndpoint(endpointInput.text.toString().ifBlank { defaultEndpoint })
-            AiConfigStore.save(this,p,keyInput.text.toString(),endpoint,selected)
-            status.text="Saved securely. Back to keyboard when ready."
+            val enteredKey = keyInput.text.toString().trim()
+            if (enteredKey.isBlank()) { status.text = "Paste an API key first."; return@setOnClickListener }
+            val providerName = AiConfigStore.detectProvider(enteredKey).ifBlank { AiConfigStore.read(this).providerPreset }
+            val model = when (providerName) { "Gemini" -> "gemini-2.0-flash"; "Groq" -> "llama-3.3-70b-versatile"; "OpenRouter" -> "openai/gpt-4o-mini"; "Grok" -> "grok-2-latest"; else -> "gpt-4o-mini" }
+            AiConfigStore.save(this, providerName, enteredKey, "", model)
+            status.text = "Saved securely • $providerName"
         }
-        body.addView(provider); body.addView(keyInput,LinearLayout.LayoutParams(-1,dp(42))); body.addView(endpointInput,LinearLayout.LayoutParams(-1,dp(42))); body.addView(test,LinearLayout.LayoutParams(-1,dp(38))); body.addView(testStatus); body.addView(load,LinearLayout.LayoutParams(-1,dp(40))); body.addView(models,LinearLayout.LayoutParams(-1,dp(42))); body.addView(save,LinearLayout.LayoutParams(-1,dp(40))); body.addView(status)
-        panelButton(body,"Back to settings") { panelMode="settings"; refreshKeyboard() }
-        val scroll = android.widget.ScrollView(this).apply { addView(body) }
-        root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+        body.addView(keyInput, LinearLayout.LayoutParams(-1, dp(42)))
+        body.addView(reveal)
+        body.addView(paste, LinearLayout.LayoutParams(-1, dp(38)))
+        body.addView(test, LinearLayout.LayoutParams(-1, dp(38)))
+        body.addView(save, LinearLayout.LayoutParams(-1, dp(38)))
+        body.addView(clear, LinearLayout.LayoutParams(-1, dp(38)))
+        body.addView(status)
+        panelButton(body, "Back to settings") { panelMode = "settings"; refreshKeyboard() }
+        root.addView(android.widget.ScrollView(this).apply { addView(body) }, LinearLayout.LayoutParams(-1, 0, 1f))
     }
-
     override fun onDestroy() {
         clipboardManager.removePrimaryClipChangedListener(clipboardListener)
         worker.shutdown()
