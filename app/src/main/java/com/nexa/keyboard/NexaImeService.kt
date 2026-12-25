@@ -88,7 +88,7 @@ class NexaImeService : InputMethodService() {
 
     override fun onCreate() {
         super.onCreate()
-        currentHeight = prefs.getInt("keyboard_height", 330)
+        currentHeight = prefs.getInt("keyboard_height", 330).coerceIn(330, 480)
     }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
@@ -97,6 +97,9 @@ class NexaImeService : InputMethodService() {
         main.removeCallbacks(repeatDelete)
         backspaceRepeating = false
         aiSourceView = null
+        translateSourceView = null
+        translateDraft = ""
+        translateResultDraft = ""
         aiInputDraft = ""
         aiResultDraft = ""
         panelMode = "keyboard"
@@ -153,6 +156,8 @@ class NexaImeService : InputMethodService() {
         main.removeCallbacks(repeatDelete)
         backspaceRepeating = false
         aiSourceView = null
+        translateSourceView = null
+        targetInput = InputTarget.EXTERNAL_HOST
         clipboardManager.removePrimaryClipChangedListener(clipboardListener)
         super.onFinishInputView(finishingInput)
     }
@@ -177,6 +182,17 @@ class NexaImeService : InputMethodService() {
             val width = (resources.displayMetrics.widthPixels * (prefs.getInt("keyboard_width_percent", 100).coerceIn(70, 100) / 100f)).toInt()
             val alignment = when (prefs.getString("one_handed_mode", "Center")) { "Left" -> Gravity.LEFT or Gravity.CENTER_VERTICAL; "Right" -> Gravity.RIGHT or Gravity.CENTER_VERTICAL; else -> Gravity.CENTER }
             layoutParams = FrameLayout.LayoutParams(width, dp(if (panelMode == "ai" || panelMode == "translate" || emojiMode) maxOf(currentHeight, 500) else currentHeight), alignment)
+        }
+        if (theme == "Gallery") {
+            val uriText = prefs.getString("keyboard_theme_image_uri", null)
+            if (!uriText.isNullOrBlank()) {
+                try {
+                    contentResolver.openInputStream(android.net.Uri.parse(uriText))?.use { stream ->
+                        val bitmap = BitmapFactory.decodeStream(stream)
+                        if (bitmap != null) root.background = android.graphics.drawable.BitmapDrawable(resources, bitmap)
+                    }
+                } catch (_: Exception) { }
+            }
         }
         val handle = TextView(this).apply {
             text = "⠿"; gravity = Gravity.CENTER; textSize = 12f
@@ -1133,19 +1149,19 @@ class NexaImeService : InputMethodService() {
             prefs.edit().putString("typing_layout",next).apply(); refreshKeyboard()
         }
         action("Theme: " + theme + "  (tap to cycle)") {
-            val choices = listOf("Light","Dark","AMOLED","Ocean","iOS"); val next = choices[(choices.indexOf(theme).coerceAtLeast(0)+1)%choices.size]
+            val choices = KeyboardThemeCatalog.names; val next = choices[(choices.indexOf(theme).coerceAtLeast(0)+1)%choices.size]
             prefs.edit().putString("keyboard_theme",next).apply(); refreshKeyboard()
         }
-        val height = android.widget.SeekBar(this).apply { max = 260; progress = (currentHeight-220).coerceIn(0,260) }
+        val height = android.widget.SeekBar(this).apply { max = 150; progress = (currentHeight-330).coerceIn(0,150) }
         body.addView(TextView(this).apply { text = "Keyboard height"; setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY) })
         body.addView(height, LinearLayout.LayoutParams(-1, dp(38)))
         height.setOnSeekBarChangeListener(object: android.widget.SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seek: android.widget.SeekBar?, value: Int, user: Boolean) { if(user) { currentHeight=220+value; prefs.edit().putInt("keyboard_height",currentHeight).apply() } }
+            override fun onProgressChanged(seek: android.widget.SeekBar?, value: Int, user: Boolean) { if(user) { currentHeight=330+value; prefs.edit().putInt("keyboard_height",currentHeight).apply() } }
             override fun onStartTrackingTouch(seek: android.widget.SeekBar?) {}
             override fun onStopTrackingTouch(seek: android.widget.SeekBar?) { refreshKeyboard() }
         })
         toggle("Glide / swipe typing", "glide_typing", true)
-        toggle("Number row", "number_row", false)
+        action("Dedicated number row is always enabled") { Toast.makeText(this, "Gboard-style number row is enabled.", Toast.LENGTH_SHORT).show() }
         toggle("Offline autocorrect", "offline_autocorrect", true)
         toggle("Key vibration", "key_haptics", true)
         toggle("Key click sound", "key_sounds", false)
