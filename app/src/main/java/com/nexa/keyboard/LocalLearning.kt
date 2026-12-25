@@ -36,23 +36,40 @@ object LocalLearning {
             .take(limit).map { it.key }
     fun suggestions(context: Context, prefix: String, previousWord: String, limit: Int = 3): List<String> {
         val common = mapOf(
-            "i" to listOf("am", "will", "think", "know", "have"),
-            "you" to listOf("are", "can", "will", "have", "know"),
-            "are" to listOf("you", "we", "they", "coming", "there"),
-            "how" to listOf("are", "is", "was", "about"),
-            "what" to listOf("is", "are", "do", "about"),
+            "i" to listOf("am", "will", "think", "know", "have", "can", "love"),
+            "you" to listOf("are", "can", "will", "have", "know", "should"),
+            "are" to listOf("you", "we", "they", "coming", "there", "doing"),
+            "how" to listOf("are", "is", "was", "about", "much"),
+            "what" to listOf("is", "are", "do", "about", "happened"),
             "thank" to listOf("you", "you so much"),
-            "good" to listOf("morning", "night", "luck", "work"),
-            "see" to listOf("you", "this", "that"),
-            "will" to listOf("be", "do", "come", "try"),
-            "to" to listOf("the", "be", "do", "go"),
-            "the" to listOf("best", "same", "first", "next")
+            "good" to listOf("morning", "night", "luck", "work", "one"),
+            "see" to listOf("you", "this", "that", "later"),
+            "will" to listOf("be", "do", "come", "try", "see"),
+            "to" to listOf("the", "be", "do", "go", "you"),
+            "the" to listOf("best", "same", "first", "next", "other"),
+            "i'm" to listOf("going", "sorry", "here", "ready"),
+            "can" to listOf("you", "we", "I", "do", "help"),
+            "please" to listOf("help", "send", "check", "tell"),
+            "not" to listOf("sure", "now", "working", "available")
         )
+        val dictionary = listOf(
+            "about","after","again","all","also","always","amazing","and","any","are","around","ask","back","because","before","best","better","between","but","by",
+            "call","can","come","could","day","did","different","do","does","done","dont","each","even","every","feel","few","find","first","for","from","get","give","go","going","good","great"," had","happy","has","have","he","hello","help","here","hey","how","i","if","in","into","is","it","its","just","keep","know","last","later","learn","let","like","little","look","love","make","many","may","me","more","most","much","my","need","never","new","next","nice","no","not","now","of","off","on","one","only","or","other","our","out","over","people","please","right","same","say","see","send","she","should","since","so","some","something","still","sure","take","tell","than","thank","that","the","their","them","then","there","these","they","thing","think","this","time","to","today","together","too","try","two","up","us","use","very","want","was","way","we","well","were","what","when","where","which","who","why","will","with","work","would","yes","you","your"
+        ).map { it.trim() }.filter { it.isNotEmpty() }
         val p = prefix.lowercase(Locale.ROOT)
-        val contextWords = common[previousWord.lowercase(Locale.ROOT)].orEmpty()
-        val learned = if (context.getSharedPreferences("nexa_settings", Context.MODE_PRIVATE).getBoolean("local_learning_enabled", false)) topWords(context, 50) else emptyList()
-        return (contextWords + learned + listOf("the", "you", "and", "is", "to", "for", "that", "with"))
-            .distinct().filter { it.startsWith(p) && it != p }.take(limit)
+        val previous = previousWord.lowercase(Locale.ROOT).trim()
+        val contextWords = common[previous].orEmpty()
+        val learnedEnabled = context.getSharedPreferences("nexa_settings", Context.MODE_PRIVATE).getBoolean("local_learning_enabled", false)
+        val learned = if (learnedEnabled) topWords(context, 80) else emptyList()
+        val candidates = if (p.isNotEmpty()) {
+            learned + dictionary
+        } else {
+            contextWords + learned + listOf("I", "you", "the", "and", "is", "to", "for", "that", "with", "will", "can", "have")
+        }
+        return candidates.distinct().filter { candidate ->
+            if (p.isNotEmpty()) candidate.startsWith(p, ignoreCase = true) && !candidate.equals(p, true)
+            else !candidate.equals(previous, true)
+        }.take(limit)
     }
     fun clear(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
