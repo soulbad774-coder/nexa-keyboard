@@ -911,7 +911,7 @@ class NexaImeService : InputMethodService() {
                 val uri = Uri.parse("content://com.nexa.keyboard.stickers/screenshot?file=" + Uri.encode(name))
                 val pkg = currentInputEditorInfo?.packageName
                 if (!pkg.isNullOrBlank()) grantUriPermission(pkg, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                val info = InputContentInfo(uri, ClipDescription("NEXA screenshot", arrayOf("image/jpeg")), null)
+                val info = InputContentInfo(uri, ClipDescription("NEXA screenshot", arrayOf("image/png")), null)
                 if (currentInputConnection?.commitContent(info, InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null) == true) return
             } catch (_: Exception) { }
         }
