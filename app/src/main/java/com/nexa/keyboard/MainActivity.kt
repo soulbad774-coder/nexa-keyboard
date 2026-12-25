@@ -99,32 +99,41 @@ class MainActivity : Activity() {
         content.addView(hand)
         val heightLabel = TextView(this).apply { setTextColor(0xFF596273.toInt()) }
         val seek = SeekBar(this).apply {
-            max = 240
-            progress = (prefs.getInt("keyboard_height", 290) - 180).coerceIn(0, 240)
+            max = 150
+            progress = (prefs.getInt("keyboard_height", 330) - 330).coerceIn(0, 150)
         }
-        fun updateLabel() { heightLabel.text = "${seek.progress + 180} dp • Drag the keyboard handle to resize quickly" }
+        fun updateLabel() { heightLabel.text = "${seek.progress + 330} dp • Drag the keyboard handle to resize quickly" }
         updateLabel()
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
                 updateLabel()
-                if (fromUser) prefs.edit().putInt("keyboard_height", p + 180).apply()
+                if (fromUser) prefs.edit().putInt("keyboard_height", p + 330).apply()
             }
             override fun onStartTrackingTouch(s: SeekBar?) {}
             override fun onStopTrackingTouch(s: SeekBar?) {}
         })
         content.addView(heightLabel); content.addView(seek)
         content.addView(fieldLabel("Keyboard theme"))
+        val themeNames = KeyboardThemeCatalog.names
         val theme = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Light", "Dark", "AMOLED", "Ocean", "iOS"))
-            setSelection(listOf("Light", "Dark", "AMOLED", "Ocean", "iOS").indexOf(prefs.getString("keyboard_theme", "Light")).coerceAtLeast(0))
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, themeNames)
+            setSelection(themeNames.indexOf(prefs.getString("keyboard_theme", "Light")).coerceAtLeast(0))
         }
         theme.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
             override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
-                prefs.edit().putString("keyboard_theme", listOf("Light", "Dark", "AMOLED", "Ocean", "iOS")[position]).apply()
+                prefs.edit().putString("keyboard_theme", themeNames[position]).apply()
             }
         }
         content.addView(theme)
+        content.addView(action("Add theme background from gallery") {
+            val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "image/*"
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            }
+            startActivityForResult(picker, 9021)
+        })
         content.addView(fieldLabel("Key height"))
         content.addView(sizeSeek("key_height", 28, 54, 38))
         content.addView(fieldLabel("Key text size"))
@@ -599,6 +608,21 @@ class MainActivity : Activity() {
                 }
             }.show()
     }
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 9021 && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            try {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                prefs.edit().putString("keyboard_theme_image_uri", uri.toString())
+                    .putString("keyboard_theme", "Gallery").apply()
+                Toast.makeText(this, "Gallery theme saved. Reopen NEXA Keyboard to apply it.", Toast.LENGTH_LONG).show()
+            } catch (_: Exception) {
+                Toast.makeText(this, "Could not save gallery image permission.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     private fun section(title: String) = TextView(this).apply {
         text = title; textSize = 17f; typeface = android.graphics.Typeface.DEFAULT_BOLD
         setTextColor(0xFF202532.toInt()); setPadding(0, dp(20), 0, dp(8))
