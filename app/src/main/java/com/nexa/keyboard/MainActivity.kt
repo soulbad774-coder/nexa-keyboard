@@ -152,6 +152,12 @@ class MainActivity : Activity() {
             setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("double_space_period", checked).apply() }
         })
         content.addView(Switch(this).apply {
+            text = "Keyboard vibration on key press"
+            setTextColor(0xFF343946.toInt())
+            isChecked = prefs.getBoolean("key_haptics", true)
+            setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("key_haptics", checked).apply() }
+        })
+        content.addView(Switch(this).apply {
             text = "Show number row"; setTextColor(0xFF343946.toInt())
             isChecked = prefs.getBoolean("number_row", false)
             setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("number_row", checked).apply() }
