@@ -27,6 +27,7 @@ class NexaImeService : InputMethodService() {
     private var symbols = false
     private var privateField = false
     private var emojiMode = false
+    private var clipboardMode = false
     private var dragStartY = 0f
     private var dragStartHeight = 0
     private var spaceDownX = 0f
@@ -34,6 +35,8 @@ class NexaImeService : InputMethodService() {
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private val prefs by lazy { getSharedPreferences("nexa_settings", Context.MODE_PRIVATE) }
+    private val clipboardManager by lazy { getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager }
+    private val clipboardListener = ClipboardManager.OnPrimaryClipChangedListener { captureClipboard() }
     private val density get() = resources.displayMetrics.density
     private fun dp(v: Int) = (v * density).roundToInt()
 
@@ -58,7 +61,10 @@ class NexaImeService : InputMethodService() {
             ((info?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
         shifted = (inputType and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) != 0
         emojiMode = false
+        clipboardMode = false
         symbols = false
+        clipboardManager.addPrimaryClipChangedListener(clipboardListener)
+        captureClipboard()
         currentHeight = prefs.getInt("keyboard_height", 290)
         setInputView(buildKeyboard())
     }
@@ -96,7 +102,7 @@ class NexaImeService : InputMethodService() {
             toolbar.addView(key(label, 15f, false) {
                 when (label) {
                     "☺" -> { emojiMode = !emojiMode; symbols = false; refreshKeyboard() }
-                    "▤" -> pasteClipboard()
+                    "▤" -> { clipboardMode = !clipboardMode; emojiMode = false; refreshKeyboard() }
                     "⇄" -> translateSelection()
                     "AI" -> showAiInfo()
                 }
@@ -104,6 +110,7 @@ class NexaImeService : InputMethodService() {
         }
         root.addView(toolbar)
         if (emojiMode) { addEmojiPanel(root); return root }
+        if (clipboardMode) { addClipboardPanel(root); return root }
 
         root.addView(TextView(this).apply {
             text = if (privateField) "Private field • learning disabled" else "NEXA • English QWERTY"
@@ -251,12 +258,51 @@ class NexaImeService : InputMethodService() {
     }
 
     private fun pasteClipboard() {
-        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val clipboard = clipboardManager
         val clip = clipboard.primaryClip
         if (clip != null && clip.itemCount > 0) {
             val text = clip.getItemAt(0).coerceToText(this)
             if (text != null) currentInputConnection?.commitText(text, 1)
         } else Toast.makeText(this, "Clipboard is empty", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun captureClipboard() {
+        if (privateField || !isInputViewShown) return
+        val clip = clipboardManager.primaryClip ?: return
+        if (clip.itemCount == 0) return
+        val value = clip.getItemAt(0).coerceToText(this)?.toString()?.trim().orEmpty()
+        if (value.isNotBlank()) ClipboardHistory.add(this, value)
+    }
+
+    private fun addClipboardPanel(root: LinearLayout) {
+        root.addView(TextView(this).apply {
+            text = "Clipboard history • saved on this device"
+            textSize = 13f; gravity = Gravity.CENTER; setTextColor(Color.rgb(75, 84, 99))
+        }, LinearLayout.LayoutParams(-1, dp(28)))
+        val entries = ClipboardHistory.all(this)
+        if (entries.isEmpty()) {
+            root.addView(TextView(this).apply {
+                text = "No clipboard items yet. Copy text while NEXA is open."
+                gravity = Gravity.CENTER; textSize = 13f; setTextColor(Color.DKGRAY)
+            }, LinearLayout.LayoutParams(-1, dp(70)))
+        } else {
+            entries.take(5).forEach { item ->
+                val preview = if (item.length > 42) item.take(42) + "…" else item
+                root.addView(key(preview, 13f) {
+                    currentInputConnection?.commitText(item, 1)
+                    clipboardMode = false
+                    refreshKeyboard()
+                }, LinearLayout.LayoutParams(-1, dp(34)).apply { setMargins(dp(2), dp(1), dp(2), dp(1)) })
+            }
+        }
+        root.addView(key("Clear history", 12f, true) {
+            ClipboardHistory.clear(this)
+            refreshKeyboard()
+        }, LinearLayout.LayoutParams(-1, dp(32)))
+        root.addView(key("ABC • Back to keyboard", 12f, true) {
+            clipboardMode = false
+            refreshKeyboard()
+        }, LinearLayout.LayoutParams(-1, dp(32)))
     }
 
     private fun translateSelection() {
@@ -295,6 +341,7 @@ class NexaImeService : InputMethodService() {
     }
 
     override fun onDestroy() {
+        clipboardManager.removePrimaryClipChangedListener(clipboardListener)
         worker.shutdown()
         super.onDestroy()
     }
