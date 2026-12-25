@@ -55,6 +55,27 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(10), dp(12), dp(10)); setBackgroundColor(0xFFFFFFFF.toInt())
         })
 
+        content.addView(section("App appearance"))
+        content.addView(fieldLabel("Settings screen theme"))
+        val appThemeOptions = listOf("Light", "Dark", "System")
+        val appTheme = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, appThemeOptions)
+            setSelection(appThemeOptions.indexOf(prefs.getString("app_theme", "Light")).coerceAtLeast(0))
+        }
+        appTheme.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+            override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                prefs.edit().putString("app_theme", appThemeOptions[position]).apply()
+                val dark = appThemeOptions[position] == "Dark"
+                content.setBackgroundColor(if (dark) 0xFF171A21.toInt() else 0xFFF4F5F8.toInt())
+                for (index in 0 until content.childCount) {
+                    val child = content.getChildAt(index)
+                    if (child is TextView) child.setTextColor(if (dark) 0xFFE7EAF0.toInt() else 0xFF343946.toInt())
+                }
+            }
+        }
+        content.addView(appTheme)
+
         content.addView(section("Keyboard appearance"))
         val heightLabel = TextView(this).apply { setTextColor(0xFF596273.toInt()) }
         val seek = SeekBar(this).apply {
