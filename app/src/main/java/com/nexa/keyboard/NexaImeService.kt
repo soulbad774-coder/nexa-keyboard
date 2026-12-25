@@ -482,16 +482,24 @@ class NexaImeService : InputMethodService() {
                 }, LinearLayout.LayoutParams(-1, dp(54)))
                 return
             }
-            entries.take(6).forEach { item ->
-                val preview = if (item.length > 46) item.take(46) + "…" else item
-                list.addView(key(preview, 12f) {
-                    currentInputConnection?.commitText(item, 1)
+            entries.take(6).forEach { entry ->
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+                val preview = if (entry.text.length > 36) entry.text.take(36) + "…" else entry.text
+                row.addView(key(preview, 11f) {
+                    currentInputConnection?.commitText(entry.text, 1)
                     clipboardMode = false
                     refreshKeyboard()
-                }, LinearLayout.LayoutParams(-1, dp(32)).apply {
-                    setMargins(dp(2), dp(1), dp(2), dp(1))
-                })
+                }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(2), dp(1), dp(2), dp(1)) })
+                row.addView(key(if (entry.pinned) "★" else "☆", 16f, true) {
+                    ClipboardHistory.togglePinned(this, entry.text)
+                    render(search.text.toString())
+                }, LinearLayout.LayoutParams(dp(42), dp(34)).apply { setMargins(dp(1), dp(1), dp(2), dp(1)) })
+                list.addView(row)
             }
+            list.addView(TextView(this).apply {
+                text = "Unpinned items expire after 7 days • ★ pinned items stay until cleared"
+                textSize = 10f; gravity = Gravity.CENTER; setTextColor(Color.GRAY)
+            }, LinearLayout.LayoutParams(-1, dp(22)))
         }
         render("")
         search.addTextChangedListener(object : TextWatcher {
