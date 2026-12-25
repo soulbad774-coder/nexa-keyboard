@@ -7,13 +7,16 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
 import android.view.inputmethod.InputMethodManager
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
+import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
 
 class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("nexa_settings", Context.MODE_PRIVATE) }
@@ -28,14 +31,13 @@ class MainActivity : Activity() {
         }
         content.addView(TextView(this).apply {
             text = "NEXA"; textSize = 30f; setTextColor(0xFF171923.toInt())
-            gravity = Gravity.CENTER_VERTICAL
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER_VERTICAL; typeface = android.graphics.Typeface.DEFAULT_BOLD
         })
         content.addView(TextView(this).apply {
-            text = "Keyboard"; textSize = 19f; setTextColor(0xFF343946.toInt())
+            text = "Keyboard • One combined offline-first app"; textSize = 15f; setTextColor(0xFF343946.toInt())
         })
         content.addView(TextView(this).apply {
-            text = "Private by design • No login or signup"; textSize = 14f
+            text = "No login or signup. Basic typing works locally."; textSize = 14f
             setTextColor(0xFF687080.toInt()); setPadding(0, dp(6), 0, dp(18))
         })
         content.addView(section("Get started"))
@@ -48,11 +50,8 @@ class MainActivity : Activity() {
 
         content.addView(section("Try your keyboard"))
         content.addView(EditText(this).apply {
-            hint = "Tap here and start typing…"
-            textSize = 16f
-            minLines = 2
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            setBackgroundColor(0xFFFFFFFF.toInt())
+            hint = "Tap here and start typing…"; textSize = 16f; minLines = 2
+            setPadding(dp(12), dp(10), dp(12), dp(10)); setBackgroundColor(0xFFFFFFFF.toInt())
         })
 
         content.addView(section("Keyboard appearance"))
@@ -61,7 +60,7 @@ class MainActivity : Activity() {
             max = 240
             progress = (prefs.getInt("keyboard_height", 290) - 180).coerceIn(0, 240)
         }
-        fun updateLabel() { heightLabel.text = "${seek.progress + 180} dp • Drag the handle on the keyboard for quick resizing" }
+        fun updateLabel() { heightLabel.text = "${seek.progress + 180} dp • Drag the keyboard handle to resize quickly" }
         updateLabel()
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
@@ -71,32 +70,94 @@ class MainActivity : Activity() {
             override fun onStartTrackingTouch(s: SeekBar?) {}
             override fun onStopTrackingTouch(s: SeekBar?) {}
         })
-        content.addView(heightLabel)
-        content.addView(seek)
+        content.addView(heightLabel); content.addView(seek)
         content.addView(Switch(this).apply {
-            text = "Show number row"
-            setTextColor(0xFF343946.toInt())
+            text = "Show number row"; setTextColor(0xFF343946.toInt())
             isChecked = prefs.getBoolean("number_row", false)
-            setOnCheckedChangeListener { _, checked ->
-                prefs.edit().putBoolean("number_row", checked).apply()
-            }
+            setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("number_row", checked).apply() }
         })
 
-        content.addView(section("About this build"))
+        content.addView(section("Translation & AI provider"))
         content.addView(TextView(this).apply {
-            text = "This foundation build includes basic English typing, shift, symbols, emoji insertion, clipboard paste and keyboard resizing. Language prediction, Kashmiri, translation, AI writing and clipboard history are not implemented yet. No text is uploaded to a server."
-            textSize = 14f; setTextColor(0xFF687080.toInt())
-            setPadding(0, dp(4), 0, dp(14))
+            text = "Online translation sends only the text you select after you tap Translate. It is off until you enable consent below."
+            textSize = 13f; setTextColor(0xFF687080.toInt())
         })
-        val scroll = ScrollView(this).apply { addView(content) }
-        setContentView(scroll)
+        val provider = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf("Gemini", "OpenAI-compatible (GPT / Grok / custom)"))
+            setSelection(if ((prefs.getString("ai_provider", "Gemini") ?: "Gemini") == "Gemini") 0 else 1)
+        }
+        content.addView(fieldLabel("Provider")); content.addView(provider)
+        val endpoint = editField("API endpoint", "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent")
+        endpoint.setText(prefs.getString("ai_endpoint", "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"))
+        content.addView(endpoint)
+        val model = editField("Model name", "gemini-2.0-flash")
+        model.setText(prefs.getString("ai_model", "gemini-2.0-flash"))
+        content.addView(model)
+        val apiKey = EditText(this).apply {
+            hint = "API key (stored encrypted on this device)"
+            textSize = 14f; inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true); setPadding(dp(12), dp(10), dp(12), dp(10))
+            setBackgroundColor(0xFFFFFFFF.toInt())
+        }
+        content.addView(apiKey)
+        content.addView(Switch(this).apply {
+            text = "Allow online translation when I tap Translate"
+            setTextColor(0xFF343946.toInt())
+            isChecked = prefs.getBoolean("online_translation_consent", false)
+            setOnCheckedChangeListener { _, checked ->
+                prefs.edit().putBoolean("online_translation_consent", checked).apply()
+            }
+        })
+        content.addView(action("Save provider settings") {
+            val selected = provider.selectedItemPosition == 0
+            prefs.edit()
+                .putString("ai_provider", if (selected) "Gemini" else "OpenAI-compatible")
+                .putString("ai_endpoint", endpoint.text.toString().trim())
+                .putString("ai_model", model.text.toString().trim())
+                .apply()
+            if (apiKey.text.isNotBlank()) SecretStore.save(this, apiKey.text.toString().trim())
+            Toast.makeText(this, "Provider settings saved on this device", Toast.LENGTH_SHORT).show()
+        })
+
+        content.addView(section("Daily typing learning"))
+        content.addView(Switch(this).apply {
+            text = "Learn my frequently used words on this device"
+            setTextColor(0xFF343946.toInt())
+            isChecked = prefs.getBoolean("local_learning_enabled", false)
+            setOnCheckedChangeListener { _, checked ->
+                prefs.edit().putBoolean("local_learning_enabled", checked).apply()
+            }
+        })
+        content.addView(TextView(this).apply {
+            text = "Learning stores word counts only, not complete messages. Password, email and sensitive fields are excluded. Learning is off by default."
+            textSize = 13f; setTextColor(0xFF687080.toInt())
+        })
+        content.addView(action("Clear learned words") {
+            LocalLearning.clear(this)
+            Toast.makeText(this, "Learned word counts cleared", Toast.LENGTH_SHORT).show()
+        })
+
+        content.addView(section("Current feature status"))
+        content.addView(TextView(this).apply {
+            text = "Working: basic English QWERTY, shift, symbols, backspace, emoji, explicit clipboard paste, resize and local word-count learning when enabled. Online English/Kashmiri-to-Hinglish translation is connected to the configured provider and requires selected text plus consent. Kashmiri translation quality depends on the provider/model and is not guaranteed. Additional language layouts, offline Kashmiri translation, full AI writing studio, voice typing, clipboard history and swipe typing are not yet included."
+            textSize = 14f; setTextColor(0xFF687080.toInt()); setPadding(0, dp(4), 0, dp(14))
+        })
+        setContentView(ScrollView(this).apply { addView(content) })
     }
 
     private fun section(title: String) = TextView(this).apply {
         text = title; textSize = 17f; typeface = android.graphics.Typeface.DEFAULT_BOLD
         setTextColor(0xFF202532.toInt()); setPadding(0, dp(20), 0, dp(8))
     }
-
+    private fun fieldLabel(label: String) = TextView(this).apply {
+        text = label; textSize = 13f; setTextColor(0xFF596273.toInt()); setPadding(0, dp(8), 0, dp(4))
+    }
+    private fun editField(label: String, hintText: String) = EditText(this).apply {
+        hint = hintText; textSize = 14f; setSingleLine(true)
+        setPadding(dp(12), dp(10), dp(12), dp(10)); setBackgroundColor(0xFFFFFFFF.toInt())
+        contentDescription = label
+    }
     private fun action(label: String, click: () -> Unit) = Button(this).apply {
         text = label; isAllCaps = false; textSize = 15f
         setOnClickListener { click() }
