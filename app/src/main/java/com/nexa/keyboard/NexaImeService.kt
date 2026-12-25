@@ -567,6 +567,10 @@ class NexaImeService : InputMethodService() {
         else commit("\n")
     }
     private fun showAiInfo() {
+        if (privateField) {
+            Toast.makeText(this, "AI Writing Studio is disabled in private fields.", Toast.LENGTH_SHORT).show()
+            return
+        }
         val selected = currentInputConnection?.getSelectedText(0)?.toString().orEmpty().take(12000)
         startActivity(
             Intent(this, MainActivity::class.java)
