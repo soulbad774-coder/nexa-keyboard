@@ -19,7 +19,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 class NexaImeService : InputMethodService() {
-    private var currentHeight = 270
+    private var currentHeight = 290
     private var shifted = false
     private var symbols = false
     private var privateField = false
@@ -34,7 +34,7 @@ class NexaImeService : InputMethodService() {
 
     override fun onCreate() {
         super.onCreate()
-        currentHeight = prefs.getInt("keyboard_height", 270)
+        currentHeight = prefs.getInt("keyboard_height", 290)
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
@@ -51,7 +51,7 @@ class NexaImeService : InputMethodService() {
         shifted = (inputType and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) != 0
         emojiMode = false
         symbols = false
-        currentHeight = prefs.getInt("keyboard_height", 270)
+        currentHeight = prefs.getInt("keyboard_height", 290)
         setInputView(buildKeyboard())
     }
 
@@ -82,7 +82,7 @@ class NexaImeService : InputMethodService() {
                 }
             }
         }
-        root.addView(handle, LinearLayout.LayoutParams(-1, dp(19)))
+        root.addView(handle, LinearLayout.LayoutParams(-1, dp(18)))
 
         val toolbar = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
         listOf("☺", "▤", "⇄", "AI").forEach { label ->
@@ -93,7 +93,7 @@ class NexaImeService : InputMethodService() {
                     "⇄" -> showTranslateInfo()
                     "AI" -> showAiInfo()
                 }
-            }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
+            }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
         }
         root.addView(toolbar)
 
@@ -105,7 +105,7 @@ class NexaImeService : InputMethodService() {
         root.addView(TextView(this).apply {
             text = if (privateField) "Private field • learning disabled" else "NEXA"
             textSize = 11f; gravity = Gravity.CENTER; setTextColor(Color.rgb(90, 99, 114))
-        }, LinearLayout.LayoutParams(-1, dp(28)))
+        }, LinearLayout.LayoutParams(-1, dp(23)))
 
         val inputClass = currentInputEditorInfo?.inputType?.and(InputType.TYPE_MASK_CLASS) ?: InputType.TYPE_CLASS_TEXT
         when {
@@ -133,7 +133,7 @@ class NexaImeService : InputMethodService() {
                 row.addView(key(value, if (numeric) 20f else 17f) {
                     commit(value)
                     if (shifted && value.firstOrNull()?.isLetter() == true) { shifted = false; refreshKeyboard() }
-                }, LinearLayout.LayoutParams(0, dp(43), 1f).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
+                }, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
             }
             root.addView(row)
         }
@@ -142,7 +142,7 @@ class NexaImeService : InputMethodService() {
     private fun addLetterRow(root: LinearLayout, letters: String) {
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
         row.addView(key("⇧", 17f, true) { shifted = !shifted; refreshKeyboard() },
-            LinearLayout.LayoutParams(dp(43), dp(43)).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
+            LinearLayout.LayoutParams(dp(43), dp(38)).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
         letters.forEach { char ->
             val value = if (shifted) char.uppercaseChar().toString() else char.toString()
             row.addView(key(value, 18f) {
@@ -151,7 +151,7 @@ class NexaImeService : InputMethodService() {
             }, LinearLayout.LayoutParams(0, dp(43), 1f).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
         }
         row.addView(key("⌫", 18f, true) { deleteOne() },
-            LinearLayout.LayoutParams(dp(43), dp(43)).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
+            LinearLayout.LayoutParams(dp(43), dp(38)).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
         root.addView(row)
     }
 
@@ -159,7 +159,7 @@ class NexaImeService : InputMethodService() {
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
         row.addView(key(if (symbols) "ABC" else "?123", 13f, true) {
             symbols = !symbols; emojiMode = false; refreshKeyboard()
-        }, LinearLayout.LayoutParams(dp(56), dp(45)).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
+        }, LinearLayout.LayoutParams(dp(56), dp(42)).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
         row.addView(key(",", 18f) { commit(",") },
             LinearLayout.LayoutParams(dp(38), dp(45)).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
         val space = key("English  ⌄", 12f) {}
