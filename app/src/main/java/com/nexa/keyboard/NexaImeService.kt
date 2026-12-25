@@ -45,13 +45,16 @@ class NexaImeService : InputMethodService() {
     private var emojiQuery = ""
     private var clipboardMode = false
     private var panelMode = "keyboard"
-    private enum class InputTarget { EXTERNAL_HOST, EMOJI_SEARCH, AI_PROMPT }
+    private enum class InputTarget { EXTERNAL_HOST, EMOJI_SEARCH, AI_PROMPT, TRANSLATE_INPUT }
     private var targetInput = InputTarget.EXTERNAL_HOST
     private var emojiSearchView: EditText? = null
     private var toolbarBreakState = true
     private var aiInputDraft = ""
     private var aiResultDraft = ""
     private var aiSourceView: EditText? = null
+    private var translateSourceView: EditText? = null
+    private var translateDraft = ""
+    private var translateResultDraft = ""
     private var dragStartY = 0f
     private var dragStartHeight = 0
     private val suggestionViews = mutableListOf<TextView>()
@@ -140,7 +143,7 @@ class NexaImeService : InputMethodService() {
             (privateField || System.currentTimeMillis() - returnTime > 120_000L || returnPackage != expectedPackage)) {
             returned.edit().clear().apply()
         }
-        currentHeight = prefs.getInt("keyboard_height", 290)
+        currentHeight = prefs.getInt("keyboard_height", 330).coerceIn(330, 480)
         setInputView(buildKeyboard())
     }
 
@@ -172,7 +175,7 @@ class NexaImeService : InputMethodService() {
             setBackgroundColor(when (theme) { "AMOLED" -> Color.BLACK; "Dark" -> Color.rgb(28, 31, 39); "Ocean" -> Color.rgb(205, 225, 235); "iOS" -> Color.rgb(218, 222, 232); else -> Color.rgb(218, 222, 230) })
             val width = (resources.displayMetrics.widthPixels * (prefs.getInt("keyboard_width_percent", 100).coerceIn(70, 100) / 100f)).toInt()
             val alignment = when (prefs.getString("one_handed_mode", "Center")) { "Left" -> Gravity.LEFT or Gravity.CENTER_VERTICAL; "Right" -> Gravity.RIGHT or Gravity.CENTER_VERTICAL; else -> Gravity.CENTER }
-            layoutParams = FrameLayout.LayoutParams(width, dp(currentHeight), alignment)
+            layoutParams = FrameLayout.LayoutParams(width, dp(if (panelMode == "ai" || panelMode == "translate" || emojiMode) maxOf(currentHeight, 500) else currentHeight), alignment)
         }
         val handle = TextView(this).apply {
             text = "⠿"; gravity = Gravity.CENTER; textSize = 12f
@@ -183,7 +186,7 @@ class NexaImeService : InputMethodService() {
                     MotionEvent.ACTION_DOWN -> { dragStartY = event.rawY; dragStartHeight = currentHeight; true }
                     MotionEvent.ACTION_MOVE -> {
                         val delta = ((dragStartY - event.rawY) / density).roundToInt()
-                        currentHeight = (dragStartHeight + delta).coerceIn(220, 480)
+                        currentHeight = (dragStartHeight + delta).coerceIn(330, 480)
                         root.layoutParams = root.layoutParams.apply { height = dp(currentHeight) }
                         true
                     }
@@ -197,6 +200,7 @@ class NexaImeService : InputMethodService() {
         if (panelMode == "hub") { addInlineHubPanel(root); return root }
         if (panelMode == "settings") { addInlineSettingsPanel(root); return root }
         if (panelMode == "ai") { addInlineAiPanel(root); return root }
+        if (panelMode == "translate") { addInlineTranslatePanel(root); return root }
         if (panelMode == "ai_setup") { addInlineAiSetupPanel(root); return root }
         if (emojiMode) { addEmojiPanel(root); return root }
         if (clipboardMode) { addClipboardPanel(root); return root }
@@ -299,7 +303,7 @@ class NexaImeService : InputMethodService() {
         when (id) {
             "emoji" -> { emojiMode = true; clipboardMode = false; panelMode = "keyboard"; refreshKeyboard() }
             "clipboard" -> { clipboardMode = true; emojiMode = false; panelMode = "keyboard"; refreshKeyboard() }
-            "translate" -> translateSelection()
+            "translate" -> showTranslatePanel()
             "ai" -> showAiPanel()
             "settings" -> showQuickSettings()
         }
@@ -624,9 +628,7 @@ class NexaImeService : InputMethodService() {
         root.addView(key("ABC  •  Back to keyboard", 13f, true) {
             emojiMode = false; emojiQuery = ""; targetInput = InputTarget.EXTERNAL_HOST; emojiSearchView = null; refreshKeyboard()
         }, LinearLayout.LayoutParams(-1, dp(28)))
-        addRows(root, listOf("qwertyuiop", "asdfghjkl"))
-        addLetterRow(root, "zxcvbnm")
-        addBottomRow(root)
+        addInternalKeyboard(root)
     }
 
     private fun rememberEmoji(emoji: String) {
@@ -729,6 +731,26 @@ class NexaImeService : InputMethodService() {
             field.text.replace(from, maxOf(start, end), value)
             field.setSelection((from + value.length).coerceAtMost(field.text.length))
             emojiQuery = field.text.toString()
+            return
+        }
+        if (targetInput == InputTarget.TRANSLATE_INPUT) {
+            val field = translateSourceView ?: return
+            val start = field.selectionStart.coerceIn(0, field.text.length)
+            val end = field.selectionEnd.coerceIn(0, field.text.length)
+            val from = minOf(start, end)
+            field.text.replace(from, maxOf(start, end), value)
+            field.setSelection((from + value.length).coerceAtMost(field.text.length))
+            translateDraft = field.text.toString()
+            return
+        }
+        if (targetInput == InputTarget.TRANSLATE_INPUT) {
+            val field = translateSourceView ?: return
+            val start = field.selectionStart.coerceIn(0, field.text.length)
+            val end = field.selectionEnd.coerceIn(0, field.text.length)
+            if (start != end) field.text.delete(minOf(start, end), maxOf(start, end))
+            else if (start > 0) field.text.delete(start - 1, start)
+            field.setSelection((minOf(start, end) - if (start == end && start > 0) 1 else 0).coerceAtLeast(0))
+            translateDraft = field.text.toString()
             return
         }
         if (panelMode == "ai") {
@@ -918,29 +940,108 @@ class NexaImeService : InputMethodService() {
             }.show()
     }
 
-    private fun translateSelection() {
+    private fun translateSelection() = showTranslatePanel()
+
+    private fun showTranslatePanel() {
         if (privateField) {
             Toast.makeText(this, "Translation is disabled in private fields.", Toast.LENGTH_SHORT).show()
             return
         }
-        val connection = currentInputConnection ?: return
-        val selected = connection.getSelectedText(0)?.toString()?.trim().orEmpty()
-        if (selected.isBlank()) {
-            Toast.makeText(this, "Select the English or Kashmiri text first, then tap Translate.", Toast.LENGTH_LONG).show()
-            return
+        translateDraft = currentInputConnection?.getSelectedText(0)?.toString().orEmpty()
+        translateResultDraft = ""
+        panelMode = "translate"
+        targetInput = InputTarget.TRANSLATE_INPUT
+        refreshKeyboard()
+    }
+
+    private fun addInternalKeyboard(root: LinearLayout) {
+        addRows(root, listOf("1234567890"), true)
+        addRows(root, listOf("qwertyuiop"))
+        addMiddleLetterRow(root, "asdfghjkl")
+        addLetterRow(root, "zxcvbnm")
+        addBottomRow(root)
+    }
+
+    private fun addInlineTranslatePanel(root: LinearLayout) {
+        addPanelHeader(root, "NEXA Translate")
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(3), dp(8), dp(3)) }
+        val languages = listOf("Auto", "English", "Hindi", "Hinglish", "Urdu", "Kashmiri", "Arabic", "Punjabi")
+        val sourceLanguage = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(this@NexaImeService, android.R.layout.simple_spinner_dropdown_item, languages)
+            setSelection(languages.indexOf(prefs.getString("translation_source_language", "Auto")).coerceAtLeast(0))
         }
-        val sourceLanguage = prefs.getString("translation_source_language", "English") ?: "English"
-        Toast.makeText(this, "Translating selected text…", Toast.LENGTH_SHORT).show()
-        worker.execute {
-            val result = TranslationClient.translate(this, selected, sourceLanguage, LocalLearning.topWords(this, 30))
-            main.post {
-                if (!isInputViewShown) return@post
-                if (result.text != null) {
-                    connection.commitText(result.text, 1)
-                    Toast.makeText(this, "Hinglish translation inserted", Toast.LENGTH_SHORT).show()
-                } else Toast.makeText(this, result.error ?: "Translation failed", Toast.LENGTH_LONG).show()
+        val targetLanguage = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(this@NexaImeService, android.R.layout.simple_spinner_dropdown_item, languages.filter { it != "Auto" })
+            setSelection(2)
+        }
+        val languageRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        languageRow.addView(sourceLanguage, LinearLayout.LayoutParams(0, dp(36), 1f))
+        languageRow.addView(targetLanguage, LinearLayout.LayoutParams(0, dp(36), 1f))
+        val source = EditText(this).apply {
+            hint = "Type text or use selected host text"
+            setText(translateDraft)
+            minLines = 2; maxLines = 3
+            showSoftInputOnFocus = false
+            setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY)
+            setBackgroundColor(if (darkTheme) Color.rgb(55, 60, 72) else Color.WHITE)
+            setOnFocusChangeListener { _, focused -> if (focused) targetInput = InputTarget.TRANSLATE_INPUT }
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { translateDraft = s?.toString().orEmpty() }
+                override fun afterTextChanged(s: Editable?) {}
+            })
+        }
+        translateSourceView = source
+        source.requestFocus()
+        val result = TextView(this).apply {
+            text = translateResultDraft.ifBlank { "Translation preview appears here." }
+            textSize = 13f
+            setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY)
+            setPadding(dp(5), dp(4), dp(5), dp(4))
+        }
+        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val translate = key("Translate", 13f, true) {}
+        val insert = key("Insert / Replace", 12f, true) {
+            if (translateResultDraft.isNotBlank()) {
+                currentInputConnection?.commitText(translateResultDraft, 1)
+                panelMode = "keyboard"; targetInput = InputTarget.EXTERNAL_HOST; translateSourceView = null; refreshKeyboard()
             }
         }
+        val copy = key("Copy", 13f, true) {
+            if (translateResultDraft.isNotBlank()) {
+                clipboardManager.setPrimaryClip(android.content.ClipData.newPlainText("NEXA translation", translateResultDraft))
+                Toast.makeText(this, "Translation copied", Toast.LENGTH_SHORT).show()
+            }
+        }
+        buttons.addView(translate, LinearLayout.LayoutParams(0, dp(36), 1f))
+        buttons.addView(insert, LinearLayout.LayoutParams(0, dp(36), 1.3f))
+        buttons.addView(copy, LinearLayout.LayoutParams(0, dp(36), 0.8f))
+        translate.setOnClickListener {
+            val text = source.text.toString().trim()
+            if (text.isBlank()) { result.text = "Enter text to translate."; return@setOnClickListener }
+            if (!prefs.getBoolean("online_translation_consent", false)) { result.text = "Enable online AI consent in NEXA Settings first."; return@setOnClickListener }
+            val from = sourceLanguage.selectedItem.toString()
+            val to = targetLanguage.selectedItem.toString()
+            translate.isEnabled = false; result.text = "Translating…"
+            worker.execute {
+                val prompt = "Translate from $from to $to. Return only the translation. For Hinglish use Roman script."
+                val response = write(this, prompt, text)
+                main.post {
+                    translateResultDraft = response.text ?: response.error.orEmpty()
+                    if (isInputViewShown) result.text = translateResultDraft
+                    translate.isEnabled = true
+                }
+            }
+        }
+        body.addView(languageRow)
+        body.addView(source, LinearLayout.LayoutParams(-1, dp(64)))
+        body.addView(buttons)
+        body.addView(result, LinearLayout.LayoutParams(-1, dp(42)))
+        panelButton(body, "Done  •  Back to keyboard") {
+            panelMode = "keyboard"; targetInput = InputTarget.EXTERNAL_HOST; translateSourceView = null; refreshKeyboard()
+        }
+        root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
+        addInternalKeyboard(root)
     }
 
     private fun performEnter() {
@@ -1115,9 +1216,7 @@ class NexaImeService : InputMethodService() {
         body.addView(task); body.addView(source,LinearLayout.LayoutParams(-1,0,1f)); body.addView(row); body.addView(result,LinearLayout.LayoutParams(-1,0,1f))
         panelButton(body,"Back to keyboard") { panelMode="keyboard"; targetInput = InputTarget.EXTERNAL_HOST; aiSourceView = null; refreshKeyboard() }
         root.addView(body,LinearLayout.LayoutParams(-1,0,1f))
-        addRows(root, listOf("qwertyuiop", "asdfghjkl"))
-        addLetterRow(root, "zxcvbnm")
-        addBottomRow(root)
+        addInternalKeyboard(root)
     }
     private fun addInlineAiSetupPanel(root: LinearLayout) {
         addPanelHeader(root, "AI provider setup")
