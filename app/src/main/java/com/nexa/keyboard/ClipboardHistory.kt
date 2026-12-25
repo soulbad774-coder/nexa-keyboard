@@ -35,7 +35,8 @@ object ClipboardHistory {
             val folder = File(context.filesDir, "clipboard_images").apply { mkdirs() }
             val target = File(folder, "clip_${System.currentTimeMillis()}.png")
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return
+            val boundsStream = context.contentResolver.openInputStream(uri) ?: return
+            boundsStream.use { BitmapFactory.decodeStream(it, null, bounds) }
             var sample = 1
             while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2048) sample *= 2
             val options = BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }
