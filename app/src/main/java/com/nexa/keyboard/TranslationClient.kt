@@ -147,6 +147,52 @@ fun write(context: Context, instruction: String, source: String): TranslationCli
     }
 }
 
+/** Fetches models actually exposed to this API key. */
+fun fetchAvailableModels(provider: String, apiKey: String): TranslationClient.Result {
+    val key = apiKey.trim().ifBlank { return TranslationClient.Result(error = "Paste your API key first.") }
+    val isGemini = provider == "Gemini"
+    val url = when (provider) {
+        "Gemini" -> "https://generativelanguage.googleapis.com/v1beta/models?key=" + URLEncoder.encode(key, "UTF-8")
+        "OpenAI" -> "https://api.openai.com/v1/models"
+        "Grok" -> "https://api.x.ai/v1/models"
+        else -> return TranslationClient.Result(error = "Choose a supported provider.")
+    }
+    return try {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"; connectTimeout = 12000; readTimeout = 20000
+            if (!isGemini) setRequestProperty("Authorization", "Bearer $key")
+        }
+        val status = connection.responseCode
+        val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+        val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+        connection.disconnect()
+        if (status !in 200..299) return TranslationClient.Result(error = when(status) {
+            401, 403 -> "API key rejected ($status). Check that the key belongs to the selected provider."
+            429 -> "Model list rate limit reached. Wait and try again."
+            else -> "Could not load models (HTTP $status). Check provider and API key."
+        })
+        val json = JSONObject(raw)
+        val models = if (isGemini) {
+            val list = json.optJSONArray("models") ?: JSONArray()
+            (0 until list.length()).mapNotNull { i ->
+                val item = list.optJSONObject(i) ?: return@mapNotNull null
+                val methods = item.optJSONArray("supportedGenerationMethods") ?: JSONArray()
+                val supportsText = (0 until methods.length()).any { methods.optString(it) == "generateContent" }
+                item.optString("name").removePrefix("models/").takeIf { supportsText && it.isNotBlank() }
+            }
+        } else {
+            val list = json.optJSONArray("data") ?: JSONArray()
+            (0 until list.length()).mapNotNull { i ->
+                list.optJSONObject(i)?.optString("id")?.takeIf { it.isNotBlank() }
+            }
+        }.distinct().sorted()
+        if (models.isEmpty()) TranslationClient.Result(error = "No text-generation models were returned for this API key.")
+        else TranslationClient.Result(text = models.joinToString("\\n"))
+    } catch (_: Exception) {
+        TranslationClient.Result(error = "Could not load models. Check internet and try again.")
+    }
+}
+
 /** Makes a minimal authenticated request using the values currently shown in AI setup. */
 fun testProvider(
     context: Context,
