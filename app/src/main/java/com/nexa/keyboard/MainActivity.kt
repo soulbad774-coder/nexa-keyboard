@@ -481,9 +481,9 @@ class MainActivity : Activity() {
 
     private fun showAiSetupDialog() {
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), dp(4)) }
-        val providerOptions = listOf("Gemini (Google AI)", "OpenAI (GPT)", "Grok (xAI)")
+        val providerOptions = listOf("Gemini (Google AI)", "OpenAI (GPT)", "OpenRouter", "Groq", "Custom OpenAI-compatible", "Grok (xAI)")
         val savedProvider = prefs.getString("ai_provider", "Gemini") ?: "Gemini"
-        val initialProvider = when(savedProvider) { "OpenAI" -> 1; "Grok" -> 2; else -> 0 }
+        val initialProvider = when(savedProvider) { "OpenAI" -> 1; "OpenRouter" -> 2; "Groq" -> 3; "Custom OpenAI-compatible" -> 4; "Grok" -> 5; else -> 0 }
         val provider = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, providerOptions)
             setSelection(initialProvider)
@@ -498,6 +498,12 @@ class MainActivity : Activity() {
                 key.inputType = android.text.InputType.TYPE_CLASS_TEXT or if (show) android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD else android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
                 key.setSelection(key.text.length)
             }
+        }
+        val endpoint = EditText(this).apply {
+            hint = "HTTPS API endpoint"
+            setSingleLine(true)
+            setText(prefs.getString("ai_endpoint", "").orEmpty())
+            textSize = 13f
         }
         val model = Spinner(this)
         val modelNames = mutableListOf<String>()
@@ -515,10 +521,35 @@ class MainActivity : Activity() {
             text = if (SecretStore.read(this@MainActivity).isNullOrBlank()) "Paste your provider API key, then load the models available to that key." else "Load models to refresh the list available to your saved API key."
             textSize = 12f; setTextColor(0xFF687080.toInt())
         }
+        fun selectedProvider(): String = when (provider.selectedItemPosition) {
+            1 -> "OpenAI"; 2 -> "OpenRouter"; 3 -> "Groq"; 4 -> "Custom OpenAI-compatible"; 5 -> "Grok"; else -> "Gemini"
+        }
+        val test = Button(this).apply {
+            text = "Test API Key"; isAllCaps = false
+            setOnClickListener {
+                val providerName = selectedProvider()
+                val apiKey = key.text.toString().trim().ifBlank { AiConfigStore.read(this@MainActivity).apiKey }
+                val endpointValue = AiConfigStore.normalizeEndpoint(endpoint.text.toString())
+                val modelValue = model.selectedItem?.toString().orEmpty().ifBlank {
+                    when (providerName) { "Gemini" -> "gemini-2.0-flash"; "Groq" -> "llama-3.3-70b-versatile"; "OpenRouter" -> "openai/gpt-4o-mini"; "Grok" -> "grok-2-latest"; else -> "gpt-4o-mini" }
+                }
+                isEnabled = false
+                status.text = "Testing API key…"
+                Thread {
+                    val result = testProvider(this@MainActivity, providerName, modelValue, endpointValue, apiKey)
+                    Handler(Looper.getMainLooper()).post {
+                        status.text = result.error ?: "✓ API key valid • $providerName / $modelValue"
+                        status.setTextColor(if (result.error == null) 0xFF168447.toInt() else 0xFFCF3434.toInt())
+                        AiConfigStore.setLastVerifiedStatus(this@MainActivity, result.error ?: "valid")
+                        isEnabled = true
+                    }
+                }.start()
+            }
+        }
         val load = Button(this).apply {
             text = "Load available models"; isAllCaps = false
             setOnClickListener {
-                val providerName = when(provider.selectedItemPosition) { 1 -> "OpenAI"; 2 -> "Grok"; else -> "Gemini" }
+                val providerName = selectedProvider()
                 val apiKey = key.text.toString().trim().ifBlank { SecretStore.read(this@MainActivity).orEmpty() }
                 isEnabled = false; status.text = "Loading models from $providerName…"
                 Thread {
@@ -538,12 +569,14 @@ class MainActivity : Activity() {
         }
         panel.addView(TextView(this).apply { text = "Provider" }); panel.addView(provider)
         panel.addView(key); panel.addView(reveal)
+        panel.addView(fieldLabel("Provider endpoint")); panel.addView(endpoint)
+        panel.addView(test)
         panel.addView(fieldLabel("Available model")); panel.addView(model)
         panel.addView(load); panel.addView(status)
         android.app.AlertDialog.Builder(this).setTitle("NEXA AI setup").setView(panel)
             .setNegativeButton("Cancel", null)
             .setNeutralButton("Clear key") { _, _ ->
-                SecretStore.save(this, "")
+                AiConfigStore.clear(this)
                 Toast.makeText(this, "API key cleared from this device", Toast.LENGTH_LONG).show()
             }
             .setPositiveButton("Save securely") { _, _ ->
@@ -552,14 +585,16 @@ class MainActivity : Activity() {
                 if (selectedModel.isBlank()) {
                     Toast.makeText(this, "Load and select an available model first", Toast.LENGTH_LONG).show()
                 } else {
-                    val endpoint = when(providerName) {
+                    val defaultEndpoint = when(providerName) {
                         "Gemini" -> "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
                         "OpenAI" -> "https://api.openai.com/v1/chat/completions"
-                        else -> "https://api.x.ai/v1/chat/completions"
+                        "OpenRouter" -> "https://openrouter.ai/api/v1/chat/completions"
+                        "Groq" -> "https://api.groq.com/openai/v1/chat/completions"
+                        "Grok" -> "https://api.x.ai/v1/chat/completions"
+                        else -> ""
                     }
-                    prefs.edit().putString("ai_provider", providerName)
-                        .putString("ai_model", selectedModel).putString("ai_endpoint", endpoint).apply()
-                    if (key.text.isNotBlank()) SecretStore.save(this, key.text.toString().trim())
+                    val endpointValue = endpoint.text.toString().trim().ifBlank { defaultEndpoint }
+                    AiConfigStore.save(this, providerName, key.text.toString(), endpointValue, selectedModel)
                     Toast.makeText(this, "Provider and model saved; API key stored encrypted", Toast.LENGTH_LONG).show()
                 }
             }.show()
