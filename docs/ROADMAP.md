@@ -45,16 +45,16 @@
 ## Phase 4 — Appearance and ergonomics
 
 - [ ] Gboard-inspired refined key geometry and adaptive row sizing
-- [ ] Light, dark, AMOLED and custom themes
+- [x] Basic Light, Dark, Ocean and iOS keyboard themes; AMOLED/custom themes remain
 - [ ] Custom colors, fonts, key shapes, borders and shadows
 - [ ] Background image through Android Photo Picker
-- [ ] Width, height and spacing controls
-- [ ] Sound and vibration controls
+- [x] Width, height and spacing controls
+- [x] Sound and vibration controls
 
 ## Phase 5 — Clipboard and privacy
 
-- [ ] Local clipboard history (up to 500 entries)
-- [ ] Search, pin, favorites, expiry and clear controls
+- [x] Local clipboard history (up to 500 entries)
+- [x] Search, pin, expiry and clear controls
 - [ ] Sensitive data and OTP filtering
 - [ ] Incognito mode
 - [ ] Strict password-field and sensitive-editor behavior
@@ -62,12 +62,12 @@
 
 ## Phase 6 — AI and translation
 
-- [ ] Local opt-in daily-typing personalization with disable/reset controls; never learn from password or sensitive fields
-- [ ] AI Writing Studio with arbitrary custom prompts
-- [ ] Grammar, rewrite, tone and smart replies
+- [x] Local opt-in word and context learning with disable/reset controls; private fields excluded
+- [x] AI Writing Studio with arbitrary custom prompts
+- [x] Grammar, rewrite, tone and smart replies
 - [ ] Natural translation and supported offline phrase packs
 - [ ] Asynchronous requests and offline fallback
-- [ ] Explicit consent before sending selected text to a provider
+- [x] Explicit consent before sending selected text to a provider
 
 ## Phase 7 — Provider manager
 
