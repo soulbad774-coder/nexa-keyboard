@@ -780,7 +780,7 @@ class NexaImeService : InputMethodService() {
             setPadding(dp(8), dp(4), dp(8), dp(4))
             setOnCheckedChangeListener { button, checked ->
                 if (checked) {
-                    android.app.AlertDialog.Builder(this).setTitle("Online AI privacy")
+                    android.app.AlertDialog.Builder(this@NexaImeService).setTitle("Online AI privacy")
                         .setMessage("When you use an AI or Translate action, the selected text is sent to your chosen provider. If local learning is enabled, up to 30 learned vocabulary words may also be sent as wording hints. Password and private fields are blocked.")
                         .setNegativeButton("Cancel") { _, _ -> button.isChecked = false }
                         .setPositiveButton("Allow") { _, _ -> prefs.edit().putBoolean("online_translation_consent", true).apply() }
