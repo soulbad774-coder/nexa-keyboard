@@ -37,6 +37,7 @@ import kotlin.math.roundToInt
 
 class NexaImeService : InputMethodService() {
     private var currentHeight = 330
+    private var lastClipboardCaptureAt = 0L
     private var shifted = false
     private var capsLock = false
     private var lastShiftTapAt = 0L
@@ -84,6 +85,7 @@ class NexaImeService : InputMethodService() {
     private val clipboardListener = ClipboardManager.OnPrimaryClipChangedListener { captureClipboard() }
     private val density get() = resources.displayMetrics.density
     private fun dp(v: Int) = (v * density).roundToInt()
+    private fun maxKeyboardHeight(): Int = ((resources.displayMetrics.heightPixels / density) * 0.50f).roundToInt().coerceAtLeast(220)
     private val theme get() = prefs.getString("keyboard_theme", "Light") ?: "Light"
     private val palette get() = KeyboardThemeCatalog.palette(theme)
     private val darkTheme get() = palette.dark
@@ -93,7 +95,7 @@ class NexaImeService : InputMethodService() {
 
     override fun onCreate() {
         super.onCreate()
-        currentHeight = prefs.getInt("keyboard_height", 330).coerceIn(330, 480)
+        currentHeight = prefs.getInt("keyboard_height", 330).coerceIn(220, maxKeyboardHeight())
     }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
@@ -217,7 +219,7 @@ class NexaImeService : InputMethodService() {
                     MotionEvent.ACTION_DOWN -> { dragStartY = event.rawY; dragStartHeight = currentHeight; true }
                     MotionEvent.ACTION_MOVE -> {
                         val delta = ((dragStartY - event.rawY) / density).roundToInt()
-                        currentHeight = (dragStartHeight + delta).coerceIn(330, 480)
+                        currentHeight = (dragStartHeight + delta).coerceIn(220, maxKeyboardHeight())
                         root.layoutParams = root.layoutParams.apply { height = dp(currentHeight) }
                         true
                     }
@@ -375,7 +377,7 @@ class NexaImeService : InputMethodService() {
                     if (shifted && !capsLock && char.isLetter()) { shifted = false; refreshKeyboard() }
                 } else key(value, if (numeric) 19f else 19f) { commit(value) }
                 row.addView(keyView, LinearLayout.LayoutParams(0, dp(if (numeric) 40 else 48), 1f).apply {
-                    setMargins(if (index == 0) 0 else dp(3), dp(3), if (index == chars.lastIndex) 0 else dp(3), dp(3))
+                    setMargins(0, dp(2), 0, dp(2))
                 })
             }
             root.addView(row)
@@ -393,7 +395,7 @@ class NexaImeService : InputMethodService() {
                 commit(value)
                 if (shifted && !capsLock) { shifted = false; refreshKeyboard() }
             }, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
-                setMargins(if (index == 0) dp(1) else dp(3), dp(3), dp(3), dp(3))
+                setMargins(0, dp(2), 0, dp(2))
             })
         }
         row.addView(View(this), LinearLayout.LayoutParams(0, 1, 0.5f))
@@ -404,7 +406,7 @@ class NexaImeService : InputMethodService() {
     private fun addLetterRow(root: LinearLayout, letters: String) {
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
         row.addView(key("⇧", 19f, true) { toggleShift() },
-            LinearLayout.LayoutParams(0, dp(48), 1.5f).apply { setMargins(0, dp(3), dp(3), dp(3)) })
+            LinearLayout.LayoutParams(0, dp(48), 1.5f).apply { setMargins(0, dp(2), 0, dp(2)) })
         letters.forEachIndexed { index, char ->
             val mapped = mapLetter(char)
             val value = if (shifted && mapped.length == 1) mapped.uppercase() else mapped
@@ -412,11 +414,11 @@ class NexaImeService : InputMethodService() {
                 commit(value)
                 if (shifted) { shifted = false; refreshKeyboard() }
             }, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
-                setMargins(dp(3), dp(3), dp(3), dp(3))
+                setMargins(0, dp(2), 0, dp(2))
             })
         }
         row.addView(backspaceKey(),
-            LinearLayout.LayoutParams(0, dp(48), 1.5f).apply { setMargins(dp(3), dp(3), 0, dp(3)) })
+            LinearLayout.LayoutParams(0, dp(48), 1.5f).apply { setMargins(0, dp(2), 0, dp(2)) })
         root.addView(row)
     }
 
@@ -499,7 +501,7 @@ class NexaImeService : InputMethodService() {
                 MotionEvent.ACTION_DOWN -> {
                     longPressTriggered = false
                     main.removeCallbacks(alternatePress)
-                    main.postDelayed(alternatePress, 460)
+                    main.postDelayed(alternatePress, 240)
                     swipePath.clear(); swipePath.append(letter.lowercaseChar())
                     swipeStartX = event.rawX; swipeStartY = event.rawY
                     swipeMoved = false; swipeLastLetter = letter.lowercaseChar(); true
@@ -782,12 +784,10 @@ class NexaImeService : InputMethodService() {
         )
         if (label == "?123" || label == "ABC" || label in listOf("Go", "Next", "Done", "↵", "➤", "⌕")) setTextColor(Color.WHITE)
         isHapticFeedbackEnabled = true
+        isSoundEffectsEnabled = prefs.getBoolean("key_sounds", false)
         setOnClickListener {
             if (prefs.getBoolean("key_haptics", true)) performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
             if (prefs.getBoolean("key_sounds", false)) playSoundEffect(android.view.SoundEffectConstants.CLICK)
-            animate().scaleX(0.97f).scaleY(0.97f).setDuration(55).withEndAction {
-                animate().scaleX(1f).scaleY(1f).setDuration(95).start()
-            }.start()
             action()
         }
     }
@@ -960,6 +960,8 @@ class NexaImeService : InputMethodService() {
 
     private fun captureClipboard() {
         if (privateField || !isInputViewShown) return
+        lastClipboardCaptureAt = System.currentTimeMillis()
+        prefs.edit().putLong("clipboard_last_capture_at", lastClipboardCaptureAt).apply()
         val clip = clipboardManager.primaryClip ?: return
         if (clip.itemCount == 0) return
         val item = clip.getItemAt(0)
