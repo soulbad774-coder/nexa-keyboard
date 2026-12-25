@@ -28,7 +28,7 @@ class StickerContentProvider : ContentProvider() {
         require(mode == "r") { "Read-only sticker content" }
         val fileName = uri.getQueryParameter("file")
         if (!fileName.isNullOrBlank()) {
-            val folderName = if (fileName.endsWith(".jpg")) "clipboard_images" else "sticker_packs"
+            val folderName = if (fileName.startsWith("clip_")) "clipboard_images" else "sticker_packs"
             val folder = File(requireNotNull(context).filesDir, folderName).canonicalFile
             val file = File(folder, fileName).canonicalFile
             require(file.parentFile == folder && file.isFile) { "Unknown shared image" }
