@@ -20,18 +20,8 @@ android {
         applicationId 'com.nexa.keyboard'
         minSdk 23
         targetSdk 35
-        versionCode 1
-        versionName '0.1.0'
-    }
-
-    flavorDimensions += 'network'
-    productFlavors {
-        offline { dimension 'network' }
-        hybrid {
-            dimension 'network'
-            applicationIdSuffix '.hybrid'
-            versionNameSuffix '-hybrid'
-        }
+        versionCode 2
+        versionName '0.2.0'
     }
 
     buildTypes {
