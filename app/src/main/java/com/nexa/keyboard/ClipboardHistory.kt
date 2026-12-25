@@ -7,7 +7,7 @@ import org.json.JSONArray
 object ClipboardHistory {
     private const val PREFS = "nexa_clipboard_history"
     private const val KEY_ITEMS = "items"
-    private const val LIMIT = 50
+    private const val LIMIT = 500
     private const val MAX_LENGTH = 2000
 
     @Synchronized
