@@ -179,7 +179,7 @@ class MainActivity : Activity() {
 
         content.addView(section("Current feature status"))
         content.addView(TextView(this).apply {
-            text = "Working: basic English QWERTY, shift, symbols, backspace, emoji, explicit clipboard paste, resize and local word-count learning when enabled. Online English/Kashmiri-to-Hinglish translation is connected to the configured provider and requires selected text plus consent. Kashmiri translation quality depends on the provider/model and is not guaranteed. Additional language layouts, offline Kashmiri translation, full AI writing studio, voice typing, clipboard history and swipe typing are not yet included."
+            text = "Working: basic English QWERTY, shift, symbols, backspace, emoji, clipboard paste and local clipboard history (up to 50 items, captured only while the keyboard is visible with sensitive-pattern filtering), adjustable height, Light/Dark/Ocean themes and optional local word-count learning. Online English/Kashmiri-to-Hinglish translation requires a configured provider, selected text and consent. Kashmiri quality depends on the provider/model. Additional language layouts, offline Kashmiri translation, full AI writing studio, voice typing, swipe typing and advanced autocorrect are not yet included."
             textSize = 14f; setTextColor(0xFF687080.toInt()); setPadding(0, dp(4), 0, dp(14))
         })
         setContentView(ScrollView(this).apply { addView(content) })
