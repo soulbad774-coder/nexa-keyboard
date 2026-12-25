@@ -371,7 +371,7 @@ class NexaImeService : InputMethodService() {
                 val value = if (!numeric && shifted && mapped.length == 1) mapped.uppercase() else mapped
                 val keyView = if (!numeric && !symbols) letterKey(char, value, 22f) {
                     commit(value)
-                    if (shifted && char.isLetter()) { shifted = false; refreshKeyboard() }
+                    if (shifted && !capsLock && char.isLetter()) { shifted = false; refreshKeyboard() }
                 } else key(value, if (numeric) 19f else 19f) { commit(value) }
                 row.addView(keyView, LinearLayout.LayoutParams(0, dp(if (numeric) 40 else 48), 1f).apply {
                     setMargins(if (index == 0) 0 else dp(3), dp(3), if (index == chars.lastIndex) 0 else dp(3), dp(3))
@@ -473,6 +473,13 @@ class NexaImeService : InputMethodService() {
             else -> ""
         }
         val frame = FrameLayout(this)
+        var longPressTriggered = false
+        val alternatePress = Runnable {
+            if (hint.isNotEmpty()) {
+                longPressTriggered = true
+                commit(hint)
+            }
+        }
         frame.addView(keyView, FrameLayout.LayoutParams(-1, -1))
         if (hint.isNotEmpty()) frame.addView(TextView(this).apply {
             text = hint
@@ -489,12 +496,18 @@ class NexaImeService : InputMethodService() {
         frame.setOnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
+                    longPressTriggered = false
+                    main.removeCallbacks(alternatePress)
+                    main.postDelayed(alternatePress, 460)
                     swipePath.clear(); swipePath.append(letter.lowercaseChar())
                     swipeStartX = event.rawX; swipeStartY = event.rawY
                     swipeMoved = false; swipeLastLetter = letter.lowercaseChar(); true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    if (abs(event.rawX - swipeStartX) + abs(event.rawY - swipeStartY) > dp(18)) swipeMoved = true
+                    if (abs(event.rawX - swipeStartX) + abs(event.rawY - swipeStartY) > dp(18)) {
+                        swipeMoved = true
+                        main.removeCallbacks(alternatePress)
+                    }
                     if (swipeMoved) {
                         val nearest = swipeKeyViews.minByOrNull { (_, item) ->
                             val loc = IntArray(2); item.getLocationOnScreen(loc)
@@ -513,14 +526,17 @@ class NexaImeService : InputMethodService() {
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (prefs.getBoolean("glide_typing", true) && swipeMoved && swipePath.length >= 3) {
+                    main.removeCallbacks(alternatePress)
+                    if (longPressTriggered) {
+                        swipePath.clear()
+                    } else if (prefs.getBoolean("glide_typing", true) && swipeMoved && swipePath.length >= 3) {
                         val word = decodeGlide(swipePath.toString())
                         if (word != null) { commit(word); commit(" ") }
                         else Toast.makeText(this, "No matching glide word. Try again.", Toast.LENGTH_SHORT).show()
                     } else if (!swipeMoved) keyView.performClick()
                     true
                 }
-                MotionEvent.ACTION_CANCEL -> { swipePath.clear(); true }
+                MotionEvent.ACTION_CANCEL -> { main.removeCallbacks(alternatePress); swipePath.clear(); true }
                 else -> true
             }
         }
@@ -898,7 +914,7 @@ class NexaImeService : InputMethodService() {
 
     private fun toggleShift() {
         val now = android.os.SystemClock.uptimeMillis()
-        if (now - lastShiftTapAt in 0..350) {
+        if (now - lastShiftTapAt in 0L..350L) {
             capsLock = !capsLock
             shifted = capsLock
         } else {
