@@ -314,6 +314,27 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Personal dictionary cleared", Toast.LENGTH_SHORT).show()
         })
 
+        content.addView(section("Privacy & incognito"))
+        content.addView(Switch(this).apply {
+            text = "Incognito keyboard mode"
+            setTextColor(0xFF343946.toInt())
+            isChecked = prefs.getBoolean("incognito_mode", false)
+            setOnCheckedChangeListener { _, checked ->
+                prefs.edit().putBoolean("incognito_mode", checked).apply()
+                Toast.makeText(this@MainActivity,
+                    if (checked) "Incognito enabled. Suggestions, learning, clipboard history and AI are disabled while typing." else "Incognito disabled.",
+                    Toast.LENGTH_LONG).show()
+            }
+        })
+        content.addView(TextView(this).apply {
+            text = "When enabled, NEXA treats every editor as private: no personalized suggestions, local learning, clipboard capture, translation or AI handoff. Existing clipboard items remain until you clear them."
+            textSize = 13f; setTextColor(0xFF687080.toInt())
+        })
+        content.addView(action("Clear clipboard history now") {
+            ClipboardHistory.clear(this)
+            Toast.makeText(this, "Clipboard history cleared", Toast.LENGTH_SHORT).show()
+        })
+
         content.addView(section("Daily typing learning"))
         content.addView(Switch(this).apply {
             text = "Learn my frequently used words on this device"
