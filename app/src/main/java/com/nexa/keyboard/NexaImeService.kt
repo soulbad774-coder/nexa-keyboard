@@ -39,6 +39,9 @@ class NexaImeService : InputMethodService() {
     private var emojiCategory = "Smileys"
     private var emojiQuery = ""
     private var clipboardMode = false
+    private var panelMode = "keyboard"
+    private var aiInputDraft = ""
+    private var aiResultDraft = ""
     private var dragStartY = 0f
     private var dragStartHeight = 0
     private val suggestionViews = mutableListOf<TextView>()
@@ -91,6 +94,7 @@ class NexaImeService : InputMethodService() {
         emojiMode = false
         clipboardMode = false
         symbols = false
+        panelMode = "keyboard"
         clipboardManager.addPrimaryClipChangedListener(clipboardListener)
         captureClipboard()
         // Insert an AI result only back into the same app that launched Writing Studio.
@@ -136,44 +140,46 @@ class NexaImeService : InputMethodService() {
             layoutParams = FrameLayout.LayoutParams(width, dp(currentHeight), alignment)
         }
         val handle = TextView(this).apply {
-            text = "━  Resize"; gravity = Gravity.CENTER; textSize = 11f
-            contentDescription = "Drag up or down to resize keyboard"
-            setTextColor(if (darkTheme) Color.rgb(195, 201, 214) else Color.rgb(90, 99, 114))
+            text = "⠿"; gravity = Gravity.CENTER; textSize = 12f
+            contentDescription = "Drag to resize keyboard"
+            setTextColor(if (darkTheme) Color.rgb(150, 158, 174) else Color.rgb(125, 132, 145))
             setOnTouchListener { _, event ->
                 when (event.action) {
                     MotionEvent.ACTION_DOWN -> { dragStartY = event.rawY; dragStartHeight = currentHeight; true }
                     MotionEvent.ACTION_MOVE -> {
                         val delta = ((dragStartY - event.rawY) / density).roundToInt()
                         currentHeight = (dragStartHeight + delta).coerceIn(220, 480)
-                        prefs.edit().putInt("keyboard_height", currentHeight).apply()
                         root.layoutParams = root.layoutParams.apply { height = dp(currentHeight) }
                         true
                     }
-                    MotionEvent.ACTION_UP -> { refreshKeyboard(); true }
+                    MotionEvent.ACTION_UP -> { prefs.edit().putInt("keyboard_height", currentHeight).apply(); refreshKeyboard(); true }
                     else -> true
                 }
             }
         }
-        root.addView(handle, LinearLayout.LayoutParams(-1, dp(18)))
+        root.addView(handle, LinearLayout.LayoutParams(-1, dp(12)))
         val toolbar = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
-        listOf("▤", "⇄", "AI", "⚙").forEach { label ->
-            toolbar.addView(key(label, 15f, false) {
-                when (label) {
-                    "▤" -> { clipboardMode = !clipboardMode; emojiMode = false; refreshKeyboard() }
-                    "⇄" -> translateSelection()
-                    "AI" -> showAiPanel()
-                    "⚙" -> showQuickSettings()
+        val actions = (prefs.getString("toolbar_actions", "emoji,clipboard,translate,ai,settings") ?: "").split(",").filter { it in setOf("emoji","clipboard","translate","ai","settings") }
+        actions.forEach { actionId ->
+            val label = when (actionId) { "emoji" -> "☺"; "clipboard" -> "▤"; "translate" -> "文"; "ai" -> "AI"; else -> "⚙" }
+            toolbar.addView(key(label, 17f, false) {
+                when (actionId) {
+                    "emoji" -> { emojiMode = true; clipboardMode = false; panelMode = "keyboard"; refreshKeyboard() }
+                    "clipboard" -> { clipboardMode = true; emojiMode = false; panelMode = "keyboard"; refreshKeyboard() }
+                    "translate" -> translateSelection()
+                    "ai" -> showAiPanel()
+                    "settings" -> showQuickSettings()
                 }
-            }, LinearLayout.LayoutParams(0, dp(prefs.getInt("toolbar_height", 32).coerceIn(24, 48)), 1f).apply { setMargins(dp(keyGap), 0, dp(keyGap), 0) })
+            }, LinearLayout.LayoutParams(0, dp(prefs.getInt("toolbar_height", 38).coerceIn(28, 48)), 1f).apply { setMargins(dp(keyGap), 0, dp(keyGap), 0) })
         }
+        if (actions.isEmpty()) toolbar.addView(TextView(this).apply { text = ""; minHeight = dp(2) })
         root.addView(toolbar)
+        if (panelMode == "hub") { addInlineHubPanel(root); return root }
+        if (panelMode == "settings") { addInlineSettingsPanel(root); return root }
+        if (panelMode == "ai") { addInlineAiPanel(root); return root }
+        if (panelMode == "ai_setup") { addInlineAiSetupPanel(root); return root }
         if (emojiMode) { addEmojiPanel(root); return root }
         if (clipboardMode) { addClipboardPanel(root); return root }
-
-        root.addView(TextView(this).apply {
-            text = if (prefs.getBoolean("incognito_mode", false)) "Incognito mode • history and learning off" else if (privateField) "Private field • learning disabled" else "NEXA • " + (prefs.getString("typing_layout", "English QWERTY") ?: "English QWERTY")
-            textSize = 11f; gravity = Gravity.CENTER; setTextColor(if (darkTheme) Color.rgb(195, 201, 214) else Color.rgb(90, 99, 114))
-        }, LinearLayout.LayoutParams(-1, dp(21)))
         addSuggestionRow(root)
 
         val inputClass = currentInputEditorInfo?.inputType?.and(InputType.TYPE_MASK_CLASS) ?: InputType.TYPE_CLASS_TEXT
@@ -194,7 +200,6 @@ class NexaImeService : InputMethodService() {
     }
 
     private fun addSuggestionRow(root: LinearLayout) {
-        if (privateField) return
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
         suggestionViews.clear()
         repeat(3) { index ->
@@ -208,8 +213,16 @@ class NexaImeService : InputMethodService() {
                 }
             }
             suggestionViews.add(item)
-            row.addView(item, LinearLayout.LayoutParams(0, dp(29), 1f).apply { setMargins(dp(keyGap), dp(1), dp(keyGap), dp(1)) })
+            row.addView(item, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(keyGap), dp(2), dp(keyGap), dp(2)) })
         }
+        val hub = TextView(this).apply {
+            text = "▦"; textSize = 19f; gravity = Gravity.CENTER
+            setTextColor(if (darkTheme) Color.WHITE else Color.rgb(35, 42, 55))
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(if (darkTheme) Color.rgb(66,72,84) else Color.rgb(188,199,215)) }
+            contentDescription = "NEXA tools and features"
+            setOnClickListener { panelMode = "hub"; refreshKeyboard() }
+        }
+        row.addView(hub, LinearLayout.LayoutParams(dp(36), dp(34)).apply { setMargins(dp(3), dp(2), dp(3), dp(2)) })
         root.addView(row)
         updateSuggestions()
     }
@@ -289,7 +302,7 @@ class NexaImeService : InputMethodService() {
                     }
                     true
                 }
-                MotionEvent.ACTION_UP -> { if (swipeMoved && swipePath.length >= 3) { val word = decodeGlide(swipePath.toString()); if (word != null) { commit(word); commit(" ") } else Toast.makeText(this, "No matching glide word. Try again.", Toast.LENGTH_SHORT).show() } else action(); true }
+                MotionEvent.ACTION_UP -> { if (prefs.getBoolean("glide_typing", true) && swipeMoved && swipePath.length >= 3) { val word = decodeGlide(swipePath.toString()); if (word != null) { commit(word); commit(" ") } else Toast.makeText(this, "No matching glide word. Try again.", Toast.LENGTH_SHORT).show() } else action(); true }
                 MotionEvent.ACTION_CANCEL -> { swipePath.clear(); true }
                 else -> true
             }
@@ -703,121 +716,179 @@ class NexaImeService : InputMethodService() {
         else commit("\n")
     }
     private fun showAiInfo() = showAiPanel()
-
     private fun showAiPanel() {
         if (privateField) { Toast.makeText(this, "AI is disabled in private fields.", Toast.LENGTH_SHORT).show(); return }
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(4)) }
-        val task = android.widget.Spinner(this).apply { adapter = android.widget.ArrayAdapter(this@NexaImeService, android.R.layout.simple_spinner_dropdown_item, listOf("Fix grammar","Rewrite naturally","Make concise","Professional tone","Friendly tone","Smart reply","Summarize","Translate to Hinglish")) }
-        val source = EditText(this).apply { hint = "Type or select text"; minLines = 3; setText(currentInputConnection?.getSelectedText(0)?.toString().orEmpty()) }
-        val result = TextView(this).apply { textSize = 14f; setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY); setPadding(0, dp(8), 0, dp(8)) }
-        val run = android.widget.Button(this).apply { text = "Generate"; isAllCaps = false }
-        panel.addView(task); panel.addView(source); panel.addView(run); panel.addView(result)
-        val dialog = android.app.AlertDialog.Builder(this).setTitle("NEXA AI").setView(panel).setNegativeButton("Close", null).setPositiveButton("Insert result", null).create()
-        run.setOnClickListener {
-            val input = source.text.toString().trim()
-            if (input.isBlank()) { result.text = "Enter or select text first."; return@setOnClickListener }
-            if (!prefs.getBoolean("online_translation_consent", false)) { result.text = "Enable online AI consent in settings first."; return@setOnClickListener }
-            val prompts = listOf("Correct grammar and spelling while preserving meaning and tone","Rewrite naturally and clearly","Make concise without losing key information","Rewrite professionally","Rewrite in a warm friendly tone","Write a concise relevant reply","Summarize key points","Translate into everyday Indian Hinglish in Roman script only")
-            run.isEnabled = false; result.text = "Generating…"
-            worker.execute { val response = write(this, prompts[task.selectedItemPosition], input); main.post { if (dialog.isShowing) { result.text = response.text ?: response.error ?: "Request failed"; run.isEnabled = true } } }
-        }
-        dialog.setOnShowListener { dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            val value = result.text.toString()
-            if (value.isNotBlank() && value != "Generating…") { currentInputConnection?.commitText(value, 1); dialog.dismiss() } else result.text = "Generate a result first."
-        } }
-        dialog.show()
+        panelMode = "ai"; emojiMode = false; clipboardMode = false; refreshKeyboard()
     }
-
     private fun showQuickSettings() {
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(4), dp(14), dp(4)) }
-        fun addAction(label: String, action: () -> Unit) {
-            val button = android.widget.Button(this).apply { text = label; isAllCaps = false; setOnClickListener { action() } }
-            panel.addView(button, LinearLayout.LayoutParams(-1, dp(44)))
-        }
-        fun addToggle(label: String, key: String, default: Boolean) {
-            val toggle = android.widget.Switch(this).apply {
-                text = label; isChecked = prefs.getBoolean(key, default)
-                setPadding(dp(8), dp(4), dp(8), dp(4))
-                setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean(key, checked).apply() }
-            }
-            panel.addView(toggle, LinearLayout.LayoutParams(-1, dp(42)))
-        }
-        addAction("AI provider and model setup") { showAiSetupPanel() }
-        addAction("Keyboard theme") {
-            android.app.AlertDialog.Builder(this).setTitle("Keyboard theme")
-                .setItems(arrayOf("Light","Dark","AMOLED","Ocean","iOS")) { _, n ->
-                    prefs.edit().putString("keyboard_theme", arrayOf("Light","Dark","AMOLED","Ocean","iOS")[n]).apply()
-                    refreshKeyboard()
-                }.show()
-        }
-        addAction("Keyboard height / resize") {
-            val seek = android.widget.SeekBar(this).apply { max = 260; progress = (currentHeight - 220).coerceIn(0,260) }
-            android.app.AlertDialog.Builder(this).setTitle("Keyboard height").setView(seek)
-                .setPositiveButton("Apply") { _, _ ->
-                    currentHeight = 220 + seek.progress
-                    prefs.edit().putInt("keyboard_height",currentHeight).apply()
-                    refreshKeyboard()
-                }.setNegativeButton("Cancel",null).show()
-        }
-        addAction("Typing language and layout") {
-            android.app.AlertDialog.Builder(this).setTitle("Typing layout")
-                .setItems(arrayOf("English (India)","Hinglish (Roman)","Kashmiri (Roman)","Hindi Devanagari","Kashmiri Arabic","Kashmiri Devanagari","Urdu Arabic","Punjabi Gurmukhi")) { _, n ->
-                    val layouts = arrayOf("English QWERTY","Hinglish (Roman)","Kashmiri (Roman)","Hindi Devanagari","Kashmiri Arabic","Kashmiri Devanagari","Urdu Arabic","Punjabi Gurmukhi")
-                    prefs.edit().putString("typing_layout",layouts[n]).apply()
-                    refreshKeyboard()
-                }.show()
-        }
-        addToggle("Number row", "number_row", false)
-        addToggle("Key vibration", "key_haptics", true)
-        addToggle("Key click sound", "key_sounds", false)
-        addToggle("Offline autocorrect", "offline_autocorrect", true)
-        addToggle("Double-space full stop", "double_space_period", true)
-        addToggle("Private typing mode", "incognito_mode", false)
-        addToggle("Learn my typing locally", "local_learning_enabled", false)
-        val consent = android.widget.Switch(this).apply {
-            text = "Allow online AI features"
-            isChecked = prefs.getBoolean("online_translation_consent", false)
-            setPadding(dp(8), dp(4), dp(8), dp(4))
-            setOnCheckedChangeListener { button, checked ->
-                if (checked) {
-                    android.app.AlertDialog.Builder(this@NexaImeService).setTitle("Online AI privacy")
-                        .setMessage("When you use an AI or Translate action, the selected text is sent to your chosen provider. If local learning is enabled, up to 30 learned vocabulary words may also be sent as wording hints. Password and private fields are blocked.")
-                        .setNegativeButton("Cancel") { _, _ -> button.isChecked = false }
-                        .setPositiveButton("Allow") { _, _ -> prefs.edit().putBoolean("online_translation_consent", true).apply() }
-                        .show()
-                } else prefs.edit().putBoolean("online_translation_consent", false).apply()
-            }
-        }
-        panel.addView(consent, LinearLayout.LayoutParams(-1, dp(44)))
-        android.app.AlertDialog.Builder(this).setTitle("NEXA keyboard settings").setView(panel)
-            .setPositiveButton("Done", null).show()
+        panelMode = "settings"; emojiMode = false; clipboardMode = false; refreshKeyboard()
+    }
+    private fun showAiSetupPanel() {
+        panelMode = "ai_setup"; refreshKeyboard()
     }
 
-    private fun showAiSetupPanel() {
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16),dp(8),dp(16),dp(4)) }
-        val provider = android.widget.Spinner(this).apply { adapter = android.widget.ArrayAdapter(this@NexaImeService,android.R.layout.simple_spinner_dropdown_item,listOf("Gemini","OpenAI","Grok")); setSelection(when(prefs.getString("ai_provider","Gemini")) { "OpenAI" -> 1; "Grok" -> 2; else -> 0 }) }
-        val apiKey = EditText(this).apply { hint = "Paste API key"; setSingleLine(true); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
-        val models = android.widget.Spinner(this); val names = mutableListOf<String>()
-        val status = TextView(this).apply { text = "Paste API key and load available models."; textSize = 12f }
-        val load = android.widget.Button(this).apply { text = "Load available models"; isAllCaps = false }
-        load.setOnClickListener {
-            val p = listOf("Gemini","OpenAI","Grok")[provider.selectedItemPosition]; val k = apiKey.text.toString().trim().ifBlank { SecretStore.read(this@NexaImeService).orEmpty() }
-            status.text = "Loading…"; load.isEnabled = false
-            worker.execute { val r = fetchAvailableModels(p,k); main.post {
-                if(r.error == null) { names.clear(); names.addAll(r.text.orEmpty().lines().filter { it.isNotBlank() }); models.adapter = android.widget.ArrayAdapter(this@NexaImeService,android.R.layout.simple_spinner_dropdown_item,names); status.text = "Loaded ${names.size} models." } else status.text = r.error
-                load.isEnabled = true
+    private fun addPanelHeader(root: LinearLayout, title: String) {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        row.addView(key("‹", 25f, true) { panelMode = "keyboard"; refreshKeyboard() },
+            LinearLayout.LayoutParams(dp(44), dp(42)))
+        row.addView(TextView(this).apply { text = title; textSize = 16f; gravity = Gravity.CENTER_VERTICAL; setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY) },
+            LinearLayout.LayoutParams(0, dp(42), 1f))
+        root.addView(row)
+    }
+    private fun panelButton(parent: LinearLayout, label: String, action: () -> Unit) {
+        val button = key(label, 14f, true, action)
+        parent.addView(button, LinearLayout.LayoutParams(-1, dp(42)).apply { setMargins(dp(4), dp(3), dp(4), dp(3)) })
+    }
+    private fun addInlineHubPanel(root: LinearLayout) {
+        addPanelHeader(root, "NEXA tools")
+        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val items = listOf(
+            listOf("☺  Emoji" to "emoji", "▤  Clipboard" to "clipboard"),
+            listOf("文  Translate" to "translate", "AI  Assistant" to "ai"),
+            listOf("⚙  Settings" to "settings", "◉  AI setup" to "ai_setup")
+        )
+        items.forEach { line ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            line.forEach { (label, target) ->
+                val button = key(label, 13f, true) {
+                    when (target) {
+                        "emoji" -> { emojiMode = true; clipboardMode = false; panelMode = "keyboard" }
+                        "clipboard" -> { clipboardMode = true; emojiMode = false; panelMode = "keyboard" }
+                        "translate" -> { panelMode = "keyboard"; refreshKeyboard(); translateSelection(); return@key }
+                        else -> panelMode = target
+                    }
+                    refreshKeyboard()
+                }
+                row.addView(button, LinearLayout.LayoutParams(0, dp(52), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+            }
+            grid.addView(row)
+        }
+        root.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
+    }
+    private fun addInlineSettingsPanel(root: LinearLayout) {
+        addPanelHeader(root, "Keyboard settings")
+        val scroll = android.widget.ScrollView(this)
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(2), dp(8), dp(8)) }
+        fun toggle(label: String, keyName: String, default: Boolean) {
+            val check = android.widget.CheckBox(this).apply {
+                text = label; isChecked = prefs.getBoolean(keyName, default); setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY)
+                setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean(keyName, checked).apply() }
+            }
+            body.addView(check, LinearLayout.LayoutParams(-1, dp(38)))
+        }
+        fun action(label: String, onClick: () -> Unit) = panelButton(body, label, onClick)
+        action("AI provider / model / API key") { showAiSetupPanel() }
+        action("Typing language: " + (prefs.getString("typing_layout", "English QWERTY") ?: "English QWERTY")) {
+            val choices = arrayOf("English QWERTY","Hinglish (Roman)","Kashmiri (Roman)","Hindi Devanagari","Kashmiri Arabic","Kashmiri Devanagari","Urdu Arabic","Punjabi Gurmukhi")
+            val current = prefs.getString("typing_layout","English QWERTY") ?: "English QWERTY"
+            val next = choices[(choices.indexOf(current).coerceAtLeast(0)+1)%choices.size]
+            prefs.edit().putString("typing_layout",next).apply(); refreshKeyboard()
+        }
+        action("Theme: " + theme + "  (tap to cycle)") {
+            val choices = listOf("Light","Dark","AMOLED","Ocean","iOS"); val next = choices[(choices.indexOf(theme).coerceAtLeast(0)+1)%choices.size]
+            prefs.edit().putString("keyboard_theme",next).apply(); refreshKeyboard()
+        }
+        val height = android.widget.SeekBar(this).apply { max = 260; progress = (currentHeight-220).coerceIn(0,260) }
+        body.addView(TextView(this).apply { text = "Keyboard height"; setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY) })
+        body.addView(height, LinearLayout.LayoutParams(-1, dp(38)))
+        height.setOnSeekBarChangeListener(object: android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seek: android.widget.SeekBar?, value: Int, user: Boolean) { if(user) { currentHeight=220+value; prefs.edit().putInt("keyboard_height",currentHeight).apply() } }
+            override fun onStartTrackingTouch(seek: android.widget.SeekBar?) {}
+            override fun onStopTrackingTouch(seek: android.widget.SeekBar?) { refreshKeyboard() }
+        })
+        toggle("Glide / swipe typing", "glide_typing", true)
+        toggle("Number row", "number_row", false)
+        toggle("Offline autocorrect", "offline_autocorrect", true)
+        toggle("Key vibration", "key_haptics", true)
+        toggle("Key click sound", "key_sounds", false)
+        toggle("Double-space full stop", "double_space_period", true)
+        toggle("Learn typing locally", "local_learning_enabled", false)
+        toggle("Private typing mode", "incognito_mode", false)
+        toggle("Allow online AI (selected text is sent to chosen provider)", "online_translation_consent", false)
+        body.addView(TextView(this).apply {
+            text = "Toolbar buttons — select exactly what you want shown above the keys."
+            textSize = 12f; setTextColor(if (darkTheme) Color.LTGRAY else Color.DKGRAY); setPadding(dp(4),dp(8),dp(4),dp(4))
+        })
+        val toolbarItems = listOf("emoji" to "Emoji", "clipboard" to "Clipboard", "translate" to "Translate", "ai" to "AI", "settings" to "Settings")
+        val selected = (prefs.getString("toolbar_actions","emoji,clipboard,translate,ai,settings") ?: "").split(",").toMutableSet()
+        toolbarItems.forEach { (id,label) ->
+            val check = android.widget.CheckBox(this).apply {
+                text = label; isChecked = id in selected; setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY)
+                setOnCheckedChangeListener { _, checked ->
+                    if (checked) selected.add(id) else selected.remove(id)
+                    val order = toolbarItems.map { it.first }.filter { it in selected }
+                    prefs.edit().putString("toolbar_actions",order.joinToString(",")).apply()
+                }
+            }
+            body.addView(check, LinearLayout.LayoutParams(-1, dp(36)))
+        }
+        action("Done") { panelMode = "keyboard"; refreshKeyboard() }
+        scroll.addView(body)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+    }
+    private fun addInlineAiPanel(root: LinearLayout) {
+        addPanelHeader(root, "NEXA AI assistant")
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8),dp(4),dp(8),dp(4)) }
+        val tasks = listOf("Fix grammar","Rewrite naturally","Make concise","Professional tone","Friendly tone","Smart reply","Summarize","Translate to Hinglish")
+        val task = android.widget.Spinner(this).apply { adapter = android.widget.ArrayAdapter(this@NexaImeService,android.R.layout.simple_spinner_dropdown_item,tasks) }
+        val source = EditText(this).apply {
+            hint = "Type or select text"; minLines = 2; maxLines = 3; setText(aiInputDraft.ifBlank { currentInputConnection?.getSelectedText(0)?.toString().orEmpty() })
+            setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY); setBackgroundColor(if (darkTheme) Color.rgb(55,60,72) else Color.WHITE)
+        }
+        val result = TextView(this).apply { text = aiResultDraft; textSize = 13f; setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY); setPadding(dp(4),dp(5),dp(4),dp(5)) }
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val generate = key("Generate",13f,true) {}
+        val insert = key("Insert",13f,true) { if (aiResultDraft.isNotBlank()) { currentInputConnection?.commitText(aiResultDraft,1); panelMode="keyboard"; refreshKeyboard() } }
+        row.addView(generate,LinearLayout.LayoutParams(0,dp(40),1f)); row.addView(insert,LinearLayout.LayoutParams(0,dp(40),1f))
+        generate.setOnClickListener {
+            aiInputDraft=source.text.toString().trim()
+            if(aiInputDraft.isBlank()) { result.text="Select text or type a prompt first."; return@setOnClickListener }
+            if(!prefs.getBoolean("online_translation_consent",false)) { result.text="Open Settings and enable online AI consent first."; return@setOnClickListener }
+            val prompts=listOf("Correct grammar and spelling while preserving meaning and tone","Rewrite naturally and clearly","Make concise without losing key information","Rewrite professionally","Rewrite in a warm friendly tone","Write a concise relevant reply","Summarize key points","Translate into everyday Indian Hinglish in Roman script only")
+            generate.isEnabled=false; result.text="Generating…"
+            worker.execute { val response=write(this,prompts[task.selectedItemPosition],aiInputDraft); main.post {
+                aiResultDraft=response.text ?: response.error ?: "Request failed"
+                if(isInputViewShown) result.text=aiResultDraft
+                generate.isEnabled=true
             } }
         }
-        panel.addView(provider); panel.addView(apiKey); panel.addView(models); panel.addView(load); panel.addView(status)
-        android.app.AlertDialog.Builder(this).setTitle("AI provider setup").setView(panel).setNegativeButton("Cancel",null).setPositiveButton("Save") { _, _ ->
-            val selected = models.selectedItem?.toString().orEmpty()
-            if(selected.isBlank()) { Toast.makeText(this,"Load and select a model first",Toast.LENGTH_SHORT).show(); return@setPositiveButton }
-            val p = listOf("Gemini","OpenAI","Grok")[provider.selectedItemPosition]
-            val endpoint = when(p) { "Gemini" -> "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"; "OpenAI" -> "https://api.openai.com/v1/chat/completions"; else -> "https://api.x.ai/v1/chat/completions" }
+        body.addView(task); body.addView(source,LinearLayout.LayoutParams(-1,0,1f)); body.addView(row); body.addView(result,LinearLayout.LayoutParams(-1,0,1f))
+        panelButton(body,"Back to keyboard") { panelMode="keyboard"; refreshKeyboard() }
+        root.addView(body,LinearLayout.LayoutParams(-1,0,1f))
+    }
+    private fun addInlineAiSetupPanel(root: LinearLayout) {
+        addPanelHeader(root, "AI provider setup")
+        val body = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(8),dp(4),dp(8),dp(4)) }
+        val providers=listOf("Gemini","OpenAI","Grok")
+        val provider=android.widget.Spinner(this).apply { adapter=android.widget.ArrayAdapter(this@NexaImeService,android.R.layout.simple_spinner_dropdown_item,providers); setSelection(providers.indexOf(prefs.getString("ai_provider","Gemini")).coerceAtLeast(0)) }
+        val keyInput=EditText(this).apply { hint="Paste API key"; setSingleLine(true); inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; setTextColor(if(darkTheme) Color.WHITE else Color.DKGRAY) }
+        val models=android.widget.Spinner(this)
+        val status=TextView(this).apply { text="Paste key, then load models."; textSize=12f; setTextColor(if(darkTheme) Color.WHITE else Color.DKGRAY) }
+        val load=key("Load available models",13f,true) {}
+        val save=key("Save provider and model",13f,true) {}
+        load.setOnClickListener {
+            val p=providers[provider.selectedItemPosition]; val k=keyInput.text.toString().trim().ifBlank { SecretStore.read(this).orEmpty() }
+            if(k.isBlank()) { status.text="Paste API key first."; return@setOnClickListener }
+            status.text="Loading models…"; load.isEnabled=false
+            worker.execute { val result=fetchAvailableModels(p,k); main.post {
+                if(result.error==null) { val names=result.text.orEmpty().lines().filter { it.isNotBlank() }; models.adapter=android.widget.ArrayAdapter(this@NexaImeService,android.R.layout.simple_spinner_dropdown_item,names); status.text="Loaded ${names.size} models." }
+                else status.text=result.error
+                load.isEnabled=true
+            } }
+        }
+        save.setOnClickListener {
+            val selected=models.selectedItem?.toString().orEmpty()
+            if(selected.isBlank()) { status.text="Load and select a model first."; return@setOnClickListener }
+            val p=providers[provider.selectedItemPosition]
+            val endpoint=when(p) { "Gemini" -> "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"; "OpenAI" -> "https://api.openai.com/v1/chat/completions"; else -> "https://api.x.ai/v1/chat/completions" }
             prefs.edit().putString("ai_provider",p).putString("ai_model",selected).putString("ai_endpoint",endpoint).apply()
-            if(apiKey.text.isNotBlank()) SecretStore.save(this,apiKey.text.toString().trim())
-            Toast.makeText(this,"AI provider saved securely",Toast.LENGTH_SHORT).show()
-        }.show()
+            if(keyInput.text.isNotBlank()) SecretStore.save(this,keyInput.text.toString().trim())
+            status.text="Saved securely. Back to keyboard when ready."
+        }
+        body.addView(provider); body.addView(keyInput,LinearLayout.LayoutParams(-1,dp(42))); body.addView(load,LinearLayout.LayoutParams(-1,dp(40))); body.addView(models,LinearLayout.LayoutParams(-1,dp(42))); body.addView(save,LinearLayout.LayoutParams(-1,dp(40))); body.addView(status)
+        panelButton(body,"Back to settings") { panelMode="settings"; refreshKeyboard() }
+        val scroll = android.widget.ScrollView(this).apply { addView(body) }
+        root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
     }
 
     override fun onDestroy() {
