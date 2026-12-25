@@ -167,7 +167,7 @@ class NexaImeService : InputMethodService() {
                 val word = suggestionViews.getOrNull(index)?.text?.toString().orEmpty()
                 if (word.isNotBlank()) {
                     val before = currentInputConnection?.getTextBeforeCursor(80, 0)?.toString().orEmpty()
-                    val prefix = Regex("[A-Za-z]+$").find(before)?.value
+                    val prefix = Regex("[A-Za-z']+$").find(before)?.value
                     if (prefix != null) currentInputConnection?.deleteSurroundingText(prefix.length, 0)
                     commit("$word ")
                 }
@@ -377,9 +377,9 @@ class NexaImeService : InputMethodService() {
     private fun updateSuggestions() {
         if (privateField || suggestionViews.isEmpty()) return
         val before = currentInputConnection?.getTextBeforeCursor(100, 0)?.toString().orEmpty()
-        val prefix = Regex("[A-Za-z]+$").find(before)?.value.orEmpty()
+        val prefix = Regex("[A-Za-z']+$").find(before)?.value.orEmpty()
         val remainder = if (prefix.isNotEmpty()) before.dropLast(prefix.length) else before
-        val previous = Regex("[A-Za-z]+\\s+$").find(remainder)?.value?.trim().orEmpty()
+        val previous = Regex("[A-Za-z']+\\s+$").find(remainder)?.value?.trim().orEmpty()
         val words = LocalLearning.suggestions(this, prefix, previous, 3)
         suggestionViews.forEachIndexed { i, view ->
             view.text = words.getOrNull(i) ?: ""
