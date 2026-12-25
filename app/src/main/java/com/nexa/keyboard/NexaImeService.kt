@@ -120,7 +120,7 @@ class NexaImeService : InputMethodService() {
         if (clipboardMode) { addClipboardPanel(root); return root }
 
         root.addView(TextView(this).apply {
-            text = if (privateField) "Private field • learning disabled" else "NEXA • English QWERTY"
+            text = if (privateField) "Private field • learning disabled" else "NEXA • " + (prefs.getString("typing_layout", "English QWERTY") ?: "English QWERTY")
             textSize = 11f; gravity = Gravity.CENTER; setTextColor(if (darkTheme) Color.rgb(195, 201, 214) else Color.rgb(90, 99, 114))
         }, LinearLayout.LayoutParams(-1, dp(21)))
         addSuggestionRow(root)
