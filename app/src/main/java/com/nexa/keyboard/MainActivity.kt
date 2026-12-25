@@ -59,7 +59,7 @@ class MainActivity : Activity() {
         val heightLabel = TextView(this).apply { setTextColor(0xFF596273.toInt()) }
         val seek = SeekBar(this).apply {
             max = 240
-            progress = (prefs.getInt("keyboard_height", 270) - 180).coerceIn(0, 240)
+            progress = (prefs.getInt("keyboard_height", 290) - 180).coerceIn(0, 240)
         }
         fun updateLabel() { heightLabel.text = "${seek.progress + 180} dp • Drag the handle on the keyboard for quick resizing" }
         updateLabel()
