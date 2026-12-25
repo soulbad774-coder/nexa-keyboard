@@ -688,6 +688,32 @@ class NexaImeService : InputMethodService() {
             "Travel" to listOf("🚗","🚕","🚌","🚎","🏎️","🚓","🚑","🚒","🚲","🛵","✈️","🚀","🚁","🚢","⛵","🚆","🚉","🏠","🏡","🏖️","⛰️","🌋","🌍","🌙","⭐","☀️"),
             "Symbols" to listOf("❤️","🧡","💛","💚","💙","💜","🖤","🤍","🤎","💔","💕","💞","💓","💗","💖","💘","💝","💟","🔥","✨","💯","💢","💤","🎉","🎊","✅","❌","⚡")
         )
+        val subTabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        listOf("Emoji", "Kaomoji", "Stickers", "Fonts").forEach { tab ->
+            subTabs.addView(key(tab, 11f, emojiSubTab == tab) {
+                emojiSubTab = tab
+                refreshKeyboard()
+            }, LinearLayout.LayoutParams(0, dp(32), 1f).apply { setMargins(dp(2), dp(1), dp(2), dp(2)) })
+        }
+        root.addView(subTabs)
+        if (emojiSubTab == "Kaomoji") {
+            addExpressionGrid(root)
+            root.addView(key("ABC • Back to keyboard", 12f, true) { emojiMode = false; refreshKeyboard() }, LinearLayout.LayoutParams(-1, dp(30)))
+            addInternalKeyboard(root)
+            return
+        }
+        if (emojiSubTab == "Stickers") {
+            addStickerPanel(root)
+            root.addView(key("ABC • Back to keyboard", 12f, true) { emojiMode = false; refreshKeyboard() }, LinearLayout.LayoutParams(-1, dp(30)))
+            addInternalKeyboard(root)
+            return
+        }
+        if (emojiSubTab == "Fonts") {
+            addFontPanel(root)
+            root.addView(key("ABC • Back to keyboard", 12f, true) { emojiMode = false; refreshKeyboard() }, LinearLayout.LayoutParams(-1, dp(30)))
+            addInternalKeyboard(root)
+            return
+        }
         val search = EditText(this).apply {
             hint = "Search emoji"
             textSize = 14f
