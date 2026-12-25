@@ -156,7 +156,7 @@ class NexaImeService : InputMethodService() {
             (privateField || System.currentTimeMillis() - returnTime > 120_000L || returnPackage != expectedPackage)) {
             returned.edit().clear().apply()
         }
-        currentHeight = prefs.getInt("keyboard_height", 330).coerceIn(330, 480)
+        currentHeight = prefs.getInt("keyboard_height", 330).coerceIn(220, maxKeyboardHeight())
         setInputView(buildKeyboard())
     }
 
@@ -1281,11 +1281,11 @@ class NexaImeService : InputMethodService() {
             val choices = KeyboardThemeCatalog.names; val next = choices[(choices.indexOf(theme).coerceAtLeast(0)+1)%choices.size]
             prefs.edit().putString("keyboard_theme",next).apply(); refreshKeyboard()
         }
-        val height = android.widget.SeekBar(this).apply { max = 150; progress = (currentHeight-330).coerceIn(0,150) }
+        val height = android.widget.SeekBar(this).apply { max = (maxKeyboardHeight() - 220).coerceAtLeast(0); progress = (currentHeight-220).coerceIn(0, max) }
         body.addView(TextView(this).apply { text = "Keyboard height"; setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY) })
         body.addView(height, LinearLayout.LayoutParams(-1, dp(38)))
         height.setOnSeekBarChangeListener(object: android.widget.SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seek: android.widget.SeekBar?, value: Int, user: Boolean) { if(user) { currentHeight=330+value; prefs.edit().putInt("keyboard_height",currentHeight).apply() } }
+            override fun onProgressChanged(seek: android.widget.SeekBar?, value: Int, user: Boolean) { if(user) { currentHeight=(220+value).coerceAtMost(maxKeyboardHeight()); prefs.edit().putInt("keyboard_height",currentHeight).apply() } }
             override fun onStartTrackingTouch(seek: android.widget.SeekBar?) {}
             override fun onStopTrackingTouch(seek: android.widget.SeekBar?) { refreshKeyboard() }
         })
