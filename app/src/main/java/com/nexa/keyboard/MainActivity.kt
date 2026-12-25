@@ -386,7 +386,7 @@ class MainActivity : Activity() {
                 status.text = "Generating…"
                 dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).isEnabled = false
                 Thread {
-                    val result = write(this, instruction, text)
+                    val result: TranslationClient.Result = com.nexa.keyboard.write(this@MainActivity, instruction, text)
                     Handler(Looper.getMainLooper()).post {
                         if (isFinishing || isDestroyed) return@post
                         output.setText(result.text ?: "")
