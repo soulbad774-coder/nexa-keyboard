@@ -1278,6 +1278,87 @@ class NexaImeService : InputMethodService() {
         }
         root.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
     }
+    private fun applyThemeEffect(root: LinearLayout) {
+        val effect = prefs.getString("rgb_effect", "Off") ?: "Off"
+        if (effect == "Off") return
+        val speed = prefs.getInt("rgb_speed", 50).coerceIn(10, 100)
+        val brightness = prefs.getInt("rgb_brightness", 65).coerceIn(10, 100) / 100f
+        themeAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = (3600 - speed * 30).toLong().coerceAtLeast(500)
+            repeatCount = ValueAnimator.INFINITE
+            addUpdateListener { animator ->
+                val phase = animator.animatedValue as Float
+                val hue = (phase * 360f + if (effect == "Wave") 120f else 0f) % 360f
+                root.setBackgroundColor(Color.HSVToColor((brightness * 255).toInt(), floatArrayOf(hue, 0.62f, if (darkTheme) 0.15f else 0.96f)))
+            }
+            start()
+        }
+    }
+
+    private fun addThemeStudioPanel(root: LinearLayout) {
+        addPanelHeader(root, "NEXA Theme Studio")
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(7), dp(2), dp(7), dp(6)) }
+        val categories = listOf("Transparent", "RGB LED", "Pink & Girly", "Aesthetic Cute", "Dark Neon", "Classic")
+        val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        categories.forEach { category ->
+            tabs.addView(key(category, 9f, themeCategory == category) {
+                themeCategory = category
+                refreshKeyboard()
+            }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(1), 0, dp(1), 0) })
+        }
+        body.addView(tabs)
+        val choices = when (themeCategory) {
+            "Transparent" -> listOf("Crystal Clear Transparent", "Frosted Smoke Glass", "Pastel Glass Mist")
+            "RGB LED" -> listOf("RGB Flow Cyber", "LED Matrix Reactive", "Neon Pulse & Rainbow Wave")
+            "Pink & Girly" -> listOf("Pink Aura Love", "Cherry Milk Pastel", "Pastel Lavender Dream", "Soft White Cloud")
+            "Aesthetic Cute" -> listOf("Cozy Latte Bear", "Blue Crystal Butterfly", "Cherry Milk Pastel", "Pastel Lavender Dream")
+            "Dark Neon" -> listOf("Red Lightning", "Neon Pink Star", "Neon Red Heart Pulse", "Black & Gold Luxury", "True AMOLED")
+            else -> listOf("Clean Light", "Light", "Dark", "Ocean", "Mint", "Gallery")
+        }
+        choices.chunked(2).forEach { group ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            group.forEach { name ->
+                row.addView(key(if (theme == name) "✓ $name" else name, 10f, theme == name) {
+                    if (name == "Gallery") {
+                        val launch = packageManager.getLaunchIntentForPackage(packageName)
+                        if (launch != null) startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    } else {
+                        prefs.edit().putString("keyboard_theme", name).apply()
+                        refreshKeyboard()
+                    }
+                }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
+            }
+            body.addView(row)
+        }
+        body.addView(TextView(this).apply { text = "RGB / LED Effects"; textSize = 13f; setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY) })
+        val effectRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("Off", "Flow", "Pulse", "Wave", "Sparkle", "Rainbow", "Reactive").forEach { effect ->
+            effectRow.addView(key(effect, 9f, prefs.getString("rgb_effect", "Off") == effect) {
+                prefs.edit().putString("rgb_effect", effect).apply(); refreshKeyboard()
+            }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(1), 0, dp(1), 0) })
+        }
+        body.addView(effectRow)
+        fun slider(label: String, keyName: String, min: Int, max: Int, default: Int) {
+            body.addView(TextView(this).apply { text = label; textSize = 11f; setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY) })
+            val seek = android.widget.SeekBar(this).apply { this.max = max - min; progress = (prefs.getInt(keyName, default) - min).coerceIn(0, this.max) }
+            seek.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: android.widget.SeekBar?, value: Int, fromUser: Boolean) { if (fromUser) prefs.edit().putInt(keyName, value + min).apply() }
+                override fun onStartTrackingTouch(bar: android.widget.SeekBar?) {}
+                override fun onStopTrackingTouch(bar: android.widget.SeekBar?) { refreshKeyboard() }
+            })
+            body.addView(seek, LinearLayout.LayoutParams(-1, dp(30)))
+        }
+        slider("Effect speed", "rgb_speed", 10, 100, 50)
+        slider("Brightness", "rgb_brightness", 10, 100, 65)
+        slider("Key transparency / opacity", "key_opacity", 10, 100, 55)
+        panelButton(body, "Gallery background • Open NEXA app to import") {
+            val launch = packageManager.getLaunchIntentForPackage(packageName)
+            if (launch != null) startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        panelButton(body, "Back to keyboard") { panelMode = "keyboard"; refreshKeyboard() }
+        root.addView(android.widget.ScrollView(this).apply { addView(body) }, LinearLayout.LayoutParams(-1, 0, 1f))
+    }
+
     private fun addInlineSettingsPanel(root: LinearLayout) {
         addPanelHeader(root, "Keyboard settings")
         val scroll = android.widget.ScrollView(this)
