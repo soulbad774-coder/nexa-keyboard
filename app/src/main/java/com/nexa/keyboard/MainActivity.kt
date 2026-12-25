@@ -389,6 +389,27 @@ class MainActivity : Activity() {
                 } else Toast.makeText(this@MainActivity, "Generate a result first", Toast.LENGTH_SHORT).show()
             }
         })
+        panel.addView(Button(this).apply {
+            text = "Insert into previous app"
+            isAllCaps = false
+            setOnClickListener {
+                val value = output.text.toString()
+                val targetPackage = intent.getStringExtra("return_package").orEmpty()
+                if (value.isBlank()) {
+                    Toast.makeText(this@MainActivity, "Generate a result first", Toast.LENGTH_SHORT).show()
+                } else if (targetPackage.isBlank()) {
+                    Toast.makeText(this@MainActivity, "No previous text field is available. Use Copy Result instead.", Toast.LENGTH_LONG).show()
+                } else {
+                    getSharedPreferences("nexa_ai_return", Context.MODE_PRIVATE).edit()
+                        .putString("text", value)
+                        .putString("package", targetPackage)
+                        .putLong("created_at", System.currentTimeMillis())
+                        .apply()
+                    Toast.makeText(this@MainActivity, "Returning result to the original app…", Toast.LENGTH_SHORT).show()
+                    finish()
+                }
+            }
+        })
         val scroll = ScrollView(this).apply { addView(panel) }
         val dialog = android.app.AlertDialog.Builder(this).setTitle("NEXA AI Writing Studio")
             .setView(scroll).setNegativeButton("Close", null)
