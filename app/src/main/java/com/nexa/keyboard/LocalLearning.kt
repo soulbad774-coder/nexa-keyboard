@@ -34,6 +34,26 @@ object LocalLearning {
             .filterValues { it is Int }
             .entries.sortedByDescending { it.value as Int }
             .take(limit).map { it.key }
+    fun suggestions(context: Context, prefix: String, previousWord: String, limit: Int = 3): List<String> {
+        val common = mapOf(
+            "i" to listOf("am", "will", "think", "know", "have"),
+            "you" to listOf("are", "can", "will", "have", "know"),
+            "are" to listOf("you", "we", "they", "coming", "there"),
+            "how" to listOf("are", "is", "was", "about"),
+            "what" to listOf("is", "are", "do", "about"),
+            "thank" to listOf("you", "you so much"),
+            "good" to listOf("morning", "night", "luck", "work"),
+            "see" to listOf("you", "this", "that"),
+            "will" to listOf("be", "do", "come", "try"),
+            "to" to listOf("the", "be", "do", "go"),
+            "the" to listOf("best", "same", "first", "next")
+        )
+        val p = prefix.lowercase(Locale.ROOT)
+        val contextWords = common[previousWord.lowercase(Locale.ROOT)].orEmpty()
+        val learned = if (context.getSharedPreferences("nexa_settings", Context.MODE_PRIVATE).getBoolean("local_learning_enabled", false)) topWords(context, 50) else emptyList()
+        return (contextWords + learned + listOf("the", "you", "and", "is", "to", "for", "that", "with"))
+            .distinct().filter { it.startsWith(p) && it != p }.take(limit)
+    }
     fun clear(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
     }
