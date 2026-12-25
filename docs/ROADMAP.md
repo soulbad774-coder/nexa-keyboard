@@ -57,8 +57,8 @@
 
 - [x] Local clipboard history (up to 500 entries)
 - [x] Search, pin, expiry and clear controls
-- [ ] Sensitive data and OTP filtering
-- [ ] Incognito mode
+- [x] Context-aware OTP, password, email and payment-card filtering
+- [x] Incognito mode (disables personalized suggestions, learning, clipboard capture and AI/translation handoff)
 - [ ] Strict password-field and sensitive-editor behavior
 - [ ] Respect Android clipboard access and background restrictions
 
