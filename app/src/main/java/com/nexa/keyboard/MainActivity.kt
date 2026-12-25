@@ -88,6 +88,12 @@ class MainActivity : Activity() {
             setSelection(if ((prefs.getString("ai_provider", "Gemini") ?: "Gemini") == "Gemini") 0 else 1)
         }
         content.addView(fieldLabel("Provider")); content.addView(provider)
+        content.addView(fieldLabel("Input language for Translate"))
+        val sourceLanguage = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("English", "Kashmiri"))
+            setSelection(if ((prefs.getString("translation_source_language", "English") ?: "English") == "English") 0 else 1)
+        }
+        content.addView(sourceLanguage)
         val endpoint = editField("API endpoint", "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent")
         endpoint.setText(prefs.getString("ai_endpoint", "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"))
         content.addView(endpoint)
@@ -115,6 +121,7 @@ class MainActivity : Activity() {
                 .putString("ai_provider", if (selected) "Gemini" else "OpenAI-compatible")
                 .putString("ai_endpoint", endpoint.text.toString().trim())
                 .putString("ai_model", model.text.toString().trim())
+                .putString("translation_source_language", if (sourceLanguage.selectedItemPosition == 0) "English" else "Kashmiri")
                 .apply()
             if (apiKey.text.isNotBlank()) SecretStore.save(this, apiKey.text.toString().trim())
             Toast.makeText(this, "Provider settings saved on this device", Toast.LENGTH_SHORT).show()
