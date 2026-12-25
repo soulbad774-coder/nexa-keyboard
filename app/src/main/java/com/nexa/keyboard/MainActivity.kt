@@ -453,6 +453,26 @@ class MainActivity : Activity() {
             }
         }
         val endpoint = EditText(this).apply { hint = "API endpoint"; setSingleLine(true); setText(prefs.getString("ai_endpoint", "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent")) }
+        var lastProviderIndex = provider.selectedItemPosition
+        provider.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+            override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                if (position == lastProviderIndex) return
+                val wasGemini = lastProviderIndex == 0
+                val nowGemini = position == 0
+                val previousDefaultModel = if (wasGemini) "gemini-2.0-flash" else "gpt-4o-mini"
+                val nextDefaultModel = if (nowGemini) "gemini-2.0-flash" else "gpt-4o-mini"
+                val previousDefaultEndpoint = if (wasGemini)
+                    "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+                else "https://api.openai.com/v1/chat/completions"
+                val nextDefaultEndpoint = if (nowGemini)
+                    "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+                else "https://api.openai.com/v1/chat/completions"
+                if (model.text.toString().trim() == previousDefaultModel) model.setText(nextDefaultModel)
+                if (endpoint.text.toString().trim() == previousDefaultEndpoint) endpoint.setText(nextDefaultEndpoint)
+                lastProviderIndex = position
+            }
+        }
         panel.addView(TextView(this).apply { text = "Provider" }); panel.addView(provider)
         panel.addView(model); panel.addView(key); panel.addView(reveal); panel.addView(endpoint)
         val testStatus = TextView(this).apply {
