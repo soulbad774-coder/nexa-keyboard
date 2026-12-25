@@ -195,7 +195,7 @@ class NexaImeService : InputMethodService() {
             setBackgroundColor(palette.background)
             val width = (resources.displayMetrics.widthPixels * (prefs.getInt("keyboard_width_percent", 100).coerceIn(70, 100) / 100f)).toInt()
             val alignment = when (prefs.getString("one_handed_mode", "Center")) { "Left" -> Gravity.LEFT or Gravity.CENTER_VERTICAL; "Right" -> Gravity.RIGHT or Gravity.CENTER_VERTICAL; else -> Gravity.CENTER }
-            layoutParams = FrameLayout.LayoutParams(width, dp(if (panelMode == "ai" || panelMode == "translate" || emojiMode) maxOf(currentHeight, 500) else currentHeight), alignment)
+            layoutParams = FrameLayout.LayoutParams(width, dp(if (panelMode == "ai" || panelMode == "translate" || emojiMode) maxOf(currentHeight, if (panelMode == "translate") 580 else 500) else currentHeight), alignment)
         }
         if (theme == "Gallery") {
             val uriText = prefs.getString("keyboard_theme_image_uri", null)
@@ -582,8 +582,13 @@ class NexaImeService : InputMethodService() {
     private fun addBottomRow(root: LinearLayout) {
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
         row.addView(key(if (symbols) "ABC" else "?123", 14f, true) {
+            if (symbols) {
+                targetInput = InputTarget.EXTERNAL_HOST
+                panelMode = "keyboard"
+                aiSourceView = null
+                translateSourceView = null
+            }
             symbols = !symbols
-            targetInput = InputTarget.EXTERNAL_HOST
             emojiMode = false
             refreshKeyboard()
         }, LinearLayout.LayoutParams(0, dp(48), 1.5f).apply { setMargins(0, dp(3), dp(3), dp(3)) })
@@ -1078,10 +1083,14 @@ class NexaImeService : InputMethodService() {
     }
 
     private fun addInternalKeyboard(root: LinearLayout) {
-        addRows(root, listOf("1234567890"), true)
-        addRows(root, listOf("qwertyuiop"))
-        addMiddleLetterRow(root, "asdfghjkl")
-        addLetterRow(root, "zxcvbnm")
+        if (symbols) {
+            addRows(root, listOf("1234567890", "@#$%&*-+()", "!\\"':;/?"))
+        } else {
+            addRows(root, listOf("1234567890"), true)
+            addRows(root, listOf("qwertyuiop"))
+            addMiddleLetterRow(root, "asdfghjkl")
+            addLetterRow(root, "zxcvbnm")
+        }
         addBottomRow(root)
     }
 
