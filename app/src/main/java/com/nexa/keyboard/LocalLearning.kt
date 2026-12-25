@@ -50,10 +50,18 @@ object LocalLearning {
             "i'm" to listOf("going", "sorry", "here", "ready"),
             "can" to listOf("you", "we", "I", "do", "help"),
             "please" to listOf("help", "send", "check", "tell"),
-            "not" to listOf("sure", "now", "working", "available")
+            "not" to listOf("sure", "now", "working", "available"),
+            "kya" to listOf("hai", "kar", "hua", "baat", "chahiye"),
+            "kaise" to listOf("ho", "hain", "karna", "hua"),
+            "main" to listOf("hoon", "kar", "nahi", "bhi", "ja", "raha"),
+            "mujhe" to listOf("batao", "chahiye", "nahi", "lagta", "pata"),
+            "aap" to listOf("kaise", "ho", "hain", "batao"),
+            "tum" to listOf("kaise", "ho", "kya", "batao"),
+            "bahut" to listOf("acha", "achha", "zyada", "sundar"),
+            "good" to listOf("morning", "night", "luck", "work", "one")
         )
         val dictionary = listOf(
-            "about","after","again","all","also","always","amazing","and","any","are","around","ask","back","because","before","best","better","between","but","by",
+            "about","after","again","all","also","always","amazing","and","any","are","around","ask","back","because","before","best","better","between","but","by","abhi","acha","achha","aap","agar","aisa","aise","aur","bas","bhi","bhai","bilkul","chahiye","dekho","dil","hai","hain","ham","hum","haan","ho","hona","hoga","hoon","iska","iske","kar","kara","kare","karen","karke","karna","karo","kaise","kahan","kyu","kyun","kya","lekin","log","love","main","mera","meri","mere","mujhe","nahi","nahin","naam","pata","phir","please","raha","rahe","rahi","sahi","sab","sirf","thik","theek","tum","tumhara","tumhe","wala","wali","yaar","ye","yeh","yahan","zara","zyada",
             "call","can","come","could","day","did","different","do","does","done","dont","each","even","every","feel","few","find","first","for","from","get","give","go","going","good","great"," had","happy","has","have","he","hello","help","here","hey","how","i","if","in","into","is","it","its","just","keep","know","last","later","learn","let","like","little","look","love","make","many","may","me","more","most","much","my","need","never","new","next","nice","no","not","now","of","off","on","one","only","or","other","our","out","over","people","please","right","same","say","see","send","she","should","since","so","some","something","still","sure","take","tell","than","thank","that","the","their","them","then","there","these","they","thing","think","this","time","to","today","together","too","try","two","up","us","use","very","want","was","way","we","well","were","what","when","where","which","who","why","will","with","work","would","yes","you","your"
         ).map { it.trim() }.filter { it.isNotEmpty() }
         val p = prefix.lowercase(Locale.ROOT)
