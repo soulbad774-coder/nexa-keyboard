@@ -80,7 +80,8 @@ class NexaImeService : InputMethodService() {
     private val density get() = resources.displayMetrics.density
     private fun dp(v: Int) = (v * density).roundToInt()
     private val theme get() = prefs.getString("keyboard_theme", "Light") ?: "Light"
-    private val darkTheme get() = theme == "Dark" || theme == "AMOLED"
+    private val palette get() = KeyboardThemeCatalog.palette(theme)
+    private val darkTheme get() = palette.dark
     private val keyHeight get() = prefs.getInt("key_height", 38).coerceIn(28, 54)
     private val keyTextScale get() = prefs.getInt("key_text_scale", 100).coerceIn(75, 140) / 100f
     private val keyGap get() = prefs.getInt("key_gap", 1).coerceIn(0, 5)
@@ -172,7 +173,7 @@ class NexaImeService : InputMethodService() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(9), dp(2), dp(9), dp(7))
-            setBackgroundColor(when (theme) { "AMOLED" -> Color.BLACK; "Dark" -> Color.rgb(28, 31, 39); "Ocean" -> Color.rgb(205, 225, 235); "iOS" -> Color.rgb(218, 222, 232); else -> Color.rgb(218, 222, 230) })
+            setBackgroundColor(palette.background)
             val width = (resources.displayMetrics.widthPixels * (prefs.getInt("keyboard_width_percent", 100).coerceIn(70, 100) / 100f)).toInt()
             val alignment = when (prefs.getString("one_handed_mode", "Center")) { "Left" -> Gravity.LEFT or Gravity.CENTER_VERTICAL; "Right" -> Gravity.RIGHT or Gravity.CENTER_VERTICAL; else -> Gravity.CENTER }
             layoutParams = FrameLayout.LayoutParams(width, dp(if (panelMode == "ai" || panelMode == "translate" || emojiMode) maxOf(currentHeight, 500) else currentHeight), alignment)
@@ -667,16 +668,14 @@ class NexaImeService : InputMethodService() {
     }
 
     private fun key(label: String, size: Float, special: Boolean = false, action: () -> Unit) = TextView(this).apply {
-        text = label; textSize = size * keyTextScale; gravity = Gravity.CENTER; setTextColor(if (darkTheme) Color.rgb(242, 244, 248) else Color.rgb(32, 37, 48))
+        text = label; textSize = size * keyTextScale; gravity = Gravity.CENTER; setTextColor(palette.text)
         typeface = if (special) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         contentDescription = when (label) {
             "⌫" -> "Backspace"; "⇧" -> "Shift"; "?123" -> "Symbols"; "↵" -> "Enter"; else -> label
         }
         background = GradientDrawable().apply {
             val actionKey = label == "?123" || label == "ABC" || label in listOf("Go", "Next", "Done", "↵", "➤", "⌕")
-            setColor(if (actionKey) {
-                when (theme) { "AMOLED", "Dark" -> Color.rgb(102, 157, 246); else -> Color.rgb(66, 133, 244) }
-            } else when (theme) { "AMOLED" -> if (special) Color.rgb(35, 35, 35) else Color.BLACK; "Dark" -> if (special) Color.rgb(63, 69, 82) else Color.rgb(43, 47, 58); "Ocean" -> if (special) Color.rgb(150, 185, 202) else Color.rgb(239, 248, 252); "iOS" -> if (special) Color.rgb(183, 194, 211) else Color.rgb(250, 251, 255); else -> if (special) Color.rgb(190, 199, 213) else Color.rgb(250, 251, 253) })
+            setColor(if (actionKey) palette.accent else if (special) palette.specialKey else palette.key)
             cornerRadius = dp(if (actionKey || label.isBlank()) 25 else 7).toFloat()
         }
         if (label == "?123" || label == "ABC" || label in listOf("Go", "Next", "Done", "↵", "➤", "⌕")) setTextColor(Color.WHITE)
