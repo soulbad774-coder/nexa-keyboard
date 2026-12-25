@@ -765,6 +765,103 @@ class NexaImeService : InputMethodService() {
         addInternalKeyboard(root)
     }
 
+    private fun addExpressionGrid(root: LinearLayout) {
+        val groups = listOf(
+            "Happy" to listOf("(*^ω^)","٩(◕‿◕)۶","(o^▽^o)","(⌒▽⌒)☆"),
+            "Love" to listOf("(づ￣ ³￣)づ","(♡˙︶˙♡)","(灬♥ω♥灬)"),
+            "Cute" to listOf("ʕ•ᴥ•ʔ","(｡♥‿♥｡)","(≧◡≦)","(◕‿◕✿)"),
+            "Shrug" to listOf("¯" + "_" + "(ツ)" + "_/¯","┐(￣ヘ￣)┌"),
+            "Sad" to listOf("(╥﹏╥)","(ಥ﹏ಥ)","(；＿；)"),
+            "Angry" to listOf("(╯°□°）╯︵ ┻━┻","ಠ_ಠ")
+        )
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        groups.forEach { (name, faces) ->
+            body.addView(TextView(this).apply { text = name; textSize = 12f; setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY) })
+            faces.chunked(3).forEach { group ->
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isMotionEventSplittingEnabled = true }
+                group.forEach { face -> row.addView(key(face, 14f) { commit(face) }, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(2), dp(1), dp(2), dp(1)) }) }
+                body.addView(row)
+            }
+        }
+        root.addView(android.widget.ScrollView(this).apply { addView(body) }, LinearLayout.LayoutParams(-1, dp(170)))
+    }
+
+    private fun addStickerPanel(root: LinearLayout) {
+        val categories = listOf("Recent", "Cute Pink", "Neon", "Love", "Funny", "Butterfly", "Import")
+        val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        categories.forEach { name ->
+            tabs.addView(key(name, 9f, name == (prefs.getString("sticker_category", "Cute Pink"))) {
+                prefs.edit().putString("sticker_category", name).apply(); refreshKeyboard()
+            }, LinearLayout.LayoutParams(0, dp(32), 1f))
+        }
+        root.addView(tabs)
+        val category = prefs.getString("sticker_category", "Cute Pink") ?: "Cute Pink"
+        val stickers = when (category) {
+            "Neon" -> listOf("⚡","🔥","💥","👾","💜","✨")
+            "Love" -> listOf("💗","💖","💘","💕","💞","💝")
+            "Funny" -> listOf("😂","😹","🤡","🙃","😎","🤪")
+            "Butterfly" -> listOf("🦋","🌸","🌷","🌙","⭐","🪷")
+            "Recent" -> listOf("🎀","💗","🦋","✨")
+            else -> listOf("🎀","🐻","🐰","🌷","💗","🍓")
+        }
+        if (category == "Import") {
+            root.addView(key("Open NEXA app to import custom images", 12f, true) {
+                val launch = packageManager.getLaunchIntentForPackage(packageName)
+                if (launch != null) startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }, LinearLayout.LayoutParams(-1, dp(40)))
+        }
+        stickers.chunked(3).forEach { group ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isMotionEventSplittingEnabled = true }
+            group.forEach { sticker -> row.addView(key(sticker, 28f, true) { insertSticker(sticker) }, LinearLayout.LayoutParams(0, dp(54), 1f).apply { setMargins(dp(3), dp(2), dp(3), dp(2)) }) }
+            root.addView(row)
+        }
+        root.addView(TextView(this).apply { text = "PNG stickers are sent where image input is supported; otherwise emoji fallback is used."; textSize = 10f; setTextColor(if (darkTheme) Color.LTGRAY else Color.DKGRAY) })
+    }
+
+    private fun insertSticker(sticker: String) {
+        if (Build.VERSION.SDK_INT >= 25) {
+            try {
+                val uri = Uri.parse("content://com.nexa.keyboard.stickers/sticker/" + Uri.encode(sticker))
+                val pkg = currentInputEditorInfo?.packageName
+                if (!pkg.isNullOrBlank()) grantUriPermission(pkg, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val info = InputContentInfo(uri, ClipDescription("NEXA sticker", arrayOf("image/png")), null)
+                if (currentInputConnection?.commitContent(info, InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null) == true) return
+            } catch (_: Exception) { }
+        }
+        commit(sticker)
+        Toast.makeText(this, "Image sticker unsupported here; emoji fallback used.", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun addFontPanel(root: LinearLayout) {
+        val current = prefs.getString("unicode_font_style", "Normal") ?: "Normal"
+        UnicodeFontMapper.styles.chunked(3).forEach { group ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isMotionEventSplittingEnabled = true }
+            group.forEach { style ->
+                row.addView(key(style, 11f, style == current) {
+                    prefs.edit().putString("unicode_font_style", style).apply()
+                    Toast.makeText(this, "$style font enabled for new typing", Toast.LENGTH_SHORT).show()
+                    refreshKeyboard()
+                }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
+            }
+            root.addView(row)
+        }
+        root.addView(TextView(this).apply { text = "Preview: " + UnicodeFontMapper.convert("Nexa Keyboard Love", current); textSize = 14f; setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY) })
+    }
+
+    private fun insertScreenshot(path: String) {
+        if (Build.VERSION.SDK_INT >= 25) {
+            try {
+                val name = File(path).name
+                val uri = Uri.parse("content://com.nexa.keyboard.stickers/screenshot?file=" + Uri.encode(name))
+                val pkg = currentInputEditorInfo?.packageName
+                if (!pkg.isNullOrBlank()) grantUriPermission(pkg, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val info = InputContentInfo(uri, ClipDescription("NEXA screenshot", arrayOf("image/jpeg")), null)
+                if (currentInputConnection?.commitContent(info, InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null) == true) return
+            } catch (_: Exception) { }
+        }
+        Toast.makeText(this, "Image paste is unsupported in this field; screenshot stays saved in Clipboard.", Toast.LENGTH_LONG).show()
+    }
+
     private fun rememberEmoji(emoji: String) {
         val old = prefs.getString("recent_emojis", "").orEmpty().split("¦").filter { it.isNotBlank() }
         val updated = (listOf(emoji) + old.filterNot { it == emoji }).take(8)
