@@ -200,10 +200,101 @@ class NexaImeService : InputMethodService() {
         }
     }
 
+    /**
+     * Routes each pointer independently to the nearest key. This is used only on the
+     * plain typing surface; tool panels keep native EditText and scrolling gestures.
+     */
+    private inner class NearestKeyLayout(context: Context) : LinearLayout(context) {
+        private val pointerTargets = mutableMapOf<Int, View>()
+
+        private fun nearestKey(x: Float, y: Float): View? {
+            val rootPos = IntArray(2)
+            getLocationOnScreen(rootPos)
+            val sx = rootPos[0] + x
+            val sy = rootPos[1] + y
+            val candidates = mutableListOf<View>()
+            fun collect(view: View) {
+                if (view is TextView && view.isClickable && view.visibility == View.VISIBLE &&
+                    view.alpha > 0.01f && view.width > 0 && view.height > 0) candidates.add(view)
+                if (view is android.view.ViewGroup) {
+                    for (i in 0 until view.childCount) collect(view.getChildAt(i))
+                }
+            }
+            collect(this)
+            return candidates.minByOrNull { view ->
+                val p = IntArray(2)
+                view.getLocationOnScreen(p)
+                val dx = when {
+                    sx < p[0] -> p[0] - sx
+                    sx > p[0] + view.width -> sx - (p[0] + view.width)
+                    else -> 0f
+                }
+                val dy = when {
+                    sy < p[1] -> p[1] - sy
+                    sy > p[1] + view.height -> sy - (p[1] + view.height)
+                    else -> 0f
+                }
+                dx * dx + dy * dy
+            }
+        }
+
+        private fun sendTo(target: View, source: MotionEvent, action: Int, x: Float, y: Float) {
+            val p = IntArray(2)
+            target.getLocationOnScreen(p)
+            val rootPos = IntArray(2)
+            getLocationOnScreen(rootPos)
+            val routed = MotionEvent.obtain(source.downTime, source.eventTime, action,
+                rootPos[0] + x - p[0], rootPos[1] + y - p[1], source.metaState)
+            try { target.dispatchTouchEvent(routed) } finally { routed.recycle() }
+        }
+
+        override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                    val index = event.actionIndex
+                    val id = event.getPointerId(index)
+                    val target = nearestKey(event.getX(index), event.getY(index))
+                    if (target != null) {
+                        pointerTargets[id] = target
+                        sendTo(target, event, MotionEvent.ACTION_DOWN, event.getX(index), event.getY(index))
+                        return true
+                    }
+                    return pointerTargets.isNotEmpty()
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    for (i in 0 until event.pointerCount) {
+                        val target = pointerTargets[event.getPointerId(i)] ?: continue
+                        sendTo(target, event, MotionEvent.ACTION_MOVE, event.getX(i), event.getY(i))
+                    }
+                    return pointerTargets.isNotEmpty()
+                }
+                MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP -> {
+                    val index = event.actionIndex
+                    val id = event.getPointerId(index)
+                    pointerTargets.remove(id)?.let {
+                        sendTo(it, event, MotionEvent.ACTION_UP, event.getX(index), event.getY(index))
+                    }
+                    if (event.actionMasked == MotionEvent.ACTION_UP) pointerTargets.clear()
+                    return true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    pointerTargets.toMap().forEach { (id, target) ->
+                        val index = event.findPointerIndex(id)
+                        if (index >= 0) sendTo(target, event, MotionEvent.ACTION_CANCEL, event.getX(index), event.getY(index))
+                    }
+                    pointerTargets.clear()
+                    return true
+                }
+            }
+            return pointerTargets.isNotEmpty()
+        }
+    }
+
     private fun buildKeyboard(): View {
         swipeKeyViews.clear()
         themeAnimator?.cancel()
-        val root = LinearLayout(this).apply {
+        val root = (if (panelMode == "keyboard" && !emojiMode && !clipboardMode)
+            NearestKeyLayout(this) else LinearLayout(this)).apply {
             isMotionEventSplittingEnabled = true
             orientation = LinearLayout.VERTICAL
             setPadding(dp(9), dp(2), dp(9), dp(7))
@@ -229,6 +320,7 @@ class NexaImeService : InputMethodService() {
         val handle = TextView(this).apply {
             text = "⠿"; gravity = Gravity.CENTER; textSize = 12f
             contentDescription = "Drag to resize keyboard"
+            isClickable = true
             setTextColor(if (darkTheme) Color.rgb(150, 158, 174) else Color.rgb(125, 132, 145))
             setOnTouchListener { _, event ->
                 when (event.action) {
@@ -1475,8 +1567,32 @@ class NexaImeService : InputMethodService() {
             repeatCount = ValueAnimator.INFINITE
             addUpdateListener { animator ->
                 val phase = animator.animatedValue as Float
-                val hue = (phase * 360f + if (effect == "Wave") 120f else 0f) % 360f
-                root.setBackgroundColor(Color.HSVToColor((brightness * 255).toInt(), floatArrayOf(hue, 0.62f, if (darkTheme) 0.15f else 0.96f)))
+                val keys = mutableListOf<TextView>()
+                fun collect(view: View) {
+                    if (view is TextView && view.isClickable && view.width > 0) keys.add(view)
+                    if (view is android.view.ViewGroup) for (i in 0 until view.childCount) collect(view.getChildAt(i))
+                }
+                collect(root)
+                val pulse = (0.68f + 0.32f * kotlin.math.sin(phase * Math.PI * 2).toFloat())
+                val baseHue = (phase * 360f) % 360f
+                val bgValue = if (darkTheme) 0.10f + 0.035f * pulse else 0.94f
+                root.setBackgroundColor(Color.HSVToColor(floatArrayOf(baseHue, 0.28f, bgValue)))
+                keys.forEachIndexed { index, keyView ->
+                    val offset = when (effect) {
+                        "Wave" -> 42f * kotlin.math.sin(phase * Math.PI * 2 + index * 0.48).toFloat()
+                        "Sparkle" -> if ((index + (phase * 18).toInt()) % 7 == 0) 0f else 24f
+                        "Pulse" -> 0f
+                        "Reactive" -> index * 7f
+                        else -> index * 13f
+                    }
+                    val hue = (baseHue + offset + 360f) % 360f
+                    val value = when (effect) {
+                        "Pulse", "Reactive", "Sparkle" -> (brightness * pulse).coerceIn(0.12f, 1f)
+                        else -> brightness
+                    }
+                    keyView.backgroundTintList = android.content.res.ColorStateList.valueOf(
+                        Color.HSVToColor(floatArrayOf(hue, 0.68f, value)))
+                }
             }
             start()
         }
