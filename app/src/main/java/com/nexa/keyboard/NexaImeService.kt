@@ -433,7 +433,9 @@ class NexaImeService : InputMethodService() {
             val words = Regex("[A-Za-z']+").findAll(before).map { it.value }.toList()
             val word = words.lastOrNull()
             val previous = words.getOrNull(words.lastIndex - 1)
-            val contextPair = words.takeLast(2)
+            val contextPair = words.takeLast(3).let { recent ->
+                if (recent.size == 3) recent.take(2) else emptyList()
+            }
             if (word != null) {
                 LocalLearning.record(this, word, currentInputEditorInfo)
                 if (previous != null) LocalLearning.recordNextWord(this, previous, word, currentInputEditorInfo)
