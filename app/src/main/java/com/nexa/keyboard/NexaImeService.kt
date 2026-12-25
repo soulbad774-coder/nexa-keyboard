@@ -268,7 +268,7 @@ class NexaImeService : InputMethodService() {
         val search = EditText(this).apply {
             hint = "Search emoji"
             textSize = 14f
-            singleLine = true
+            setSingleLine(true)
             setPadding(dp(12), 0, dp(12), 0)
             setText(emojiQuery)
             setBackgroundColor(if (darkTheme) Color.rgb(55, 60, 72) else Color.WHITE)
