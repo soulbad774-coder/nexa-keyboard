@@ -1,25 +1,24 @@
 # NEXA Keyboard
 
-A single combined Android keyboard APK with a launcher app and an offline-first foundation. The same installation is intended to keep basic typing available without internet and use online services only when those features are implemented and explicitly enabled.
+One combined Android APK: local/offline typing foundation plus optional provider-backed online translation. No account or signup.
 
-## Current implementation — foundation
+## Implemented in source
 
-- One combined APK build; no separate Offline and Hybrid variants.
-- Launchable Android app; no login, signup or account.
-- Real Android Input Method Service (IME) registration.
-- Basic English QWERTY input, shift, symbols, backspace and editor action keys.
-- Emoji quick panel with direct insertion.
-- Explicit clipboard paste from the system clipboard.
-- Keyboard height setting and draggable resize handle.
-- Number-row preference.
-- Password-field detection; no typing-learning database is currently implemented.
-- Internet/network permissions are present for future optional online features.
+- Single combined APK build; one application variant.
+- Launchable app with IME enable/select instructions and a test field.
+- Basic English QWERTY keyboard, shift, symbols, backspace, editor action, emoji panel, clipboard paste and adjustable height.
+- Optional provider-backed selected-text translation to Hinglish. The source language can be selected as English or Kashmiri. Only the provider's Hinglish result is inserted.
+- Gemini and OpenAI-compatible providers (including compatible GPT/Grok endpoints) with configurable endpoint and model.
+- API key encrypted at rest using Android Keystore AES-GCM.
+- Online translation requires a separate user consent toggle and an explicit tap on Translate. Password/private fields are blocked.
+- Optional local typing personalization stores word counts only, not messages; suggestions are local and can be cleared. Learning is off by default and excludes sensitive editor types.
 
-## Important feature status
+## Limitations — not complete
 
-Translation, Kashmiri input, Hinglish generation, AI writing, daily-use personalization, provider/API-key settings, prediction, autocorrect and offline language models are **not implemented yet**. The Translate and AI toolbar actions are currently informational placeholders. This build does not yet perform real English-to-Hinglish or Kashmiri-to-Hinglish translation and does not upload typed text.
-
-The requested translation behavior is specifically **English → Hinglish** and **Kashmiri → Hinglish**, with only the Hinglish result inserted/shown. Kashmiri support must use Kashmiri-validated language data rather than treating Urdu as Kashmiri. Personalization should be local and opt-in, exclude password/sensitive fields, and provide a clear reset/disable control.
+- Kashmiri translation quality depends on the selected remote model; it has not been validated by Kashmiri native speakers. There is no bundled verified Kashmiri offline model or dictionary.
+- Offline mode keeps keyboard typing functional but does not currently provide full offline English/Kashmiri translation.
+- No full multilingual keyboard layouts, predictive autocorrect engine, swipe typing, voice typing, full AI writing studio, clipboard history, themes, floating/one-handed mode or bundled offline translation model yet.
+- Provider credentials are encrypted on-device, but any API key used by a client app can still be extracted by a sufficiently capable attacker from a compromised device/runtime. A private backend is safer for production.
 
 ## Build
 
@@ -29,24 +28,23 @@ Requires JDK 17, Android SDK 35 and Gradle 8.9.
 gradle assembleDebug
 ```
 
-APK output: `app/build/outputs/apk/debug/app-debug.apk`.
+APK: `app/build/outputs/apk/debug/app-debug.apk`.
 
-GitHub Actions builds and uploads one artifact named `nexa-keyboard-combined-apk` after pushes to `main`.
+GitHub Actions uploads one artifact named `nexa-keyboard-combined-apk`.
 
-## Install and enable
+## Setup
 
-1. Install the combined APK.
-2. Open NEXA Keyboard from the app drawer.
-3. Tap **Enable NEXA Keyboard** and enable it in Android system settings.
-4. Return to NEXA and tap **Choose NEXA Keyboard**.
-5. Select NEXA Keyboard from the input method picker.
-6. Use the test field in the app to verify typing.
+1. Install the APK and open NEXA Keyboard.
+2. Enable NEXA in Android keyboard settings, then choose it in the input-method picker.
+3. In NEXA settings choose provider, endpoint, model and API key.
+4. Enable online translation consent.
+5. Select source language (English or Kashmiri), select text in an app, then tap the keyboard's ⇄ Translate button.
 
-## Privacy and network behavior
+For Gemini use an endpoint containing `{model}`, for example:
+`https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent`
 
-This combined APK declares internet permission to support future online services. Basic keyboard input is local. Online AI/translation is not active in this foundation build. Before any future provider request, the app must clearly disclose what selected text is sent and obtain user consent. API keys must never be committed to the repository or logged.
+For GPT/Grok/custom OpenAI-compatible services use that provider's chat-completions endpoint and a supported model name.
 
-## Roadmap and testing
+## Privacy
 
-- `docs/ROADMAP.md` — staged feature plan and current status.
-- `docs/TESTING.md` — manual device test checklist and known limitations.
+Basic typing remains local. Translation sends only selected text after the user enables consent and taps Translate. The API key is stored encrypted with Android Keystore. Local word learning is opt-in, stores word counts only, and avoids password/email/URI and no-personalized-learning fields. Clear learned words at any time in app settings.
