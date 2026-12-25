@@ -10,7 +10,7 @@ import java.net.URLEncoder
 object TranslationClient {
     data class Result(val text: String? = null, val error: String? = null)
 
-    fun translate(context: Context, source: String, sourceLanguage: String): Result {
+    fun translate(context: Context, source: String, sourceLanguage: String, learnedWords: List<String> = emptyList()): Result {
         val prefs = context.getSharedPreferences("nexa_settings", Context.MODE_PRIVATE)
         if (!prefs.getBoolean("online_translation_consent", false)) {
             return Result(error = "Online translation is off. Enable it in NEXA settings first.")
@@ -26,7 +26,9 @@ object TranslationClient {
         val prompt = "Translate the following $lang text into natural everyday Indian Hinglish. " +
             "Return ONLY the Hinglish translation in Roman script. Do not include the source text, " +
             "English explanation, Urdu script, Kashmiri script, labels, quotes, or notes. " +
-            "Preserve names, numbers, emojis, and the speaker's casual tone. Text: " + source
+            "Preserve names, numbers, emojis, and the speaker's casual tone. " +
+            "The user's frequently used words are: " + learnedWords.take(30).joinToString(", ") +
+            ". Prefer these familiar words naturally when they fit the meaning; never force them or change meaning. Text: " + source
         return try {
             val isGemini = provider == "Gemini"
             val urlText = if (isGemini) {
