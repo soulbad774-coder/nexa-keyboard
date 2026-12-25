@@ -55,7 +55,25 @@ object KeyboardThemeCatalog {
         Seed("Retro", 42f, .42f, false),
         Seed("Synthwave", 285f, .72f, true),
         Seed("Holographic", 190f, .48f, true),
-        Seed("Obsidian", 250f, .20f, true)
+        Seed("Obsidian", 250f, .20f, true),
+        Seed("Crystal Clear Transparent", 205f, .16f, true),
+        Seed("Frosted Smoke Glass", 220f, .14f, true),
+        Seed("Pastel Glass Mist", 330f, .20f, false),
+        Seed("RGB Flow Cyber", 190f, .88f, true),
+        Seed("LED Matrix Reactive", 145f, .82f, true),
+        Seed("Neon Pulse & Rainbow Wave", 300f, .88f, true),
+        Seed("Pink Aura Love", 338f, .36f, false),
+        Seed("Cherry Milk Pastel", 345f, .22f, false),
+        Seed("Cozy Latte Bear", 28f, .28f, false),
+        Seed("Blue Crystal Butterfly", 202f, .34f, false),
+        Seed("Pastel Lavender Dream", 270f, .28f, false),
+        Seed("Soft White Cloud", 330f, .06f, false),
+        Seed("Red Lightning", 2f, .86f, true),
+        Seed("Neon Pink Star", 322f, .88f, true),
+        Seed("Neon Red Heart Pulse", 355f, .88f, true),
+        Seed("Black & Gold Luxury", 42f, .52f, true),
+        Seed("True AMOLED", 225f, .12f, true),
+        Seed("Clean Light", 220f, .04f, false)
     )
 
     val names: List<String> get() = seeds.map { it.name } + "Gallery"
@@ -67,7 +85,10 @@ object KeyboardThemeCatalog {
         val dark = seed.dark
         fun color(s: Float, v: Float): Int = Color.HSVToColor(floatArrayOf(hue, s, v))
         val background = when (name) {
-            "AMOLED", "Obsidian" -> Color.BLACK
+            "AMOLED", "Obsidian", "True AMOLED" -> Color.BLACK
+            "Crystal Clear Transparent" -> Color.argb(34, 20, 28, 42)
+            "Frosted Smoke Glass" -> Color.argb(168, 28, 32, 43)
+            "Pastel Glass Mist" -> Color.argb(150, 255, 224, 238)
             else -> color(if (dark) (sat * .42f).coerceAtLeast(.08f) else (sat * .22f).coerceAtLeast(.025f), if (dark) .105f else .94f)
         }
         val key = if (dark) color((sat * .34f).coerceAtLeast(.05f), .22f) else color((sat * .18f).coerceAtLeast(.02f), .995f)
