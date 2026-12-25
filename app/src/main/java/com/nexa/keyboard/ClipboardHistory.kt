@@ -1,12 +1,14 @@
 package com.nexa.keyboard
 
 import android.content.Context
+import android.net.Uri
+import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 
 /** Local-only clipboard history. Unpinned items expire after seven days. */
 object ClipboardHistory {
-    data class Entry(val text: String, val pinned: Boolean, val createdAt: Long)
+    data class Entry(val text: String, val pinned: Boolean, val createdAt: Long, val imagePath: String? = null)
     private const val PREFS = "nexa_clipboard_history"
     private const val KEY_ITEMS = "items"
     private const val LIMIT = 500
@@ -24,13 +26,46 @@ object ClipboardHistory {
         save(prefs, next.sortedByDescending { it.createdAt }.take(LIMIT))
     }
 
+
+    @Synchronized
+    fun addImage(context: Context, uri: Uri) {
+        try {
+            val folder = File(context.filesDir, "clipboard_images").apply { mkdirs() }
+            val target = File(folder, "clip_${System.currentTimeMillis()}.jpg")
+            val input = context.contentResolver.openInputStream(uri) ?: return
+            input.use { source ->
+                target.outputStream().use { output ->
+                    val buffer = ByteArray(8192)
+                    var total = 0L
+                    while (true) {
+                        val count = source.read(buffer)
+                        if (count <= 0) break
+                        total += count
+                        if (total > 8L * 1024 * 1024) { target.delete(); return }
+                        output.write(buffer, 0, count)
+                    }
+                }
+            }
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val entries = decode(prefs.getString(KEY_ITEMS, "[]")).toMutableList()
+            entries.add(0, Entry("Screenshot", false, System.currentTimeMillis(), target.absolutePath))
+            val kept = entries.sortedByDescending { it.createdAt }.take(LIMIT)
+            val keptPaths = kept.mapNotNull { it.imagePath }.toSet()
+            entries.mapNotNull { it.imagePath }.filterNot { it in keptPaths }.forEach { File(it).delete() }
+            save(prefs, kept)
+        } catch (_: Exception) { }
+    }
+
     @Synchronized
     fun all(context: Context): List<Entry> {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
         val entries = decode(prefs.getString(KEY_ITEMS, "[]"))
         val valid = entries.filter { it.pinned || now - it.createdAt < EXPIRY_MS }
-        if (valid.size != entries.size) save(prefs, valid)
+        if (valid.size != entries.size) {
+            (entries - valid.toSet()).mapNotNull { it.imagePath }.forEach { File(it).delete() }
+            save(prefs, valid)
+        }
         return valid.sortedWith(compareByDescending<Entry> { it.pinned }.thenByDescending { it.createdAt })
     }
 
@@ -46,13 +81,14 @@ object ClipboardHistory {
 
     @Synchronized
     fun clear(context: Context) {
+        all(context).mapNotNull { it.imagePath }.forEach { File(it).delete() }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_ITEMS).apply()
     }
 
     private fun save(prefs: android.content.SharedPreferences, entries: List<Entry>) {
         val json = JSONArray()
         entries.take(LIMIT).forEach { entry ->
-            json.put(JSONObject().put("text", entry.text).put("pinned", entry.pinned).put("createdAt", entry.createdAt))
+            json.put(JSONObject().put("text", entry.text).put("pinned", entry.pinned).put("createdAt", entry.createdAt).put("imagePath", entry.imagePath ?: JSONObject.NULL))
         }
         prefs.edit().putString(KEY_ITEMS, json.toString()).apply()
     }
@@ -64,7 +100,7 @@ object ClipboardHistory {
                 val item = json.opt(index)
                 when (item) {
                     is JSONObject -> item.optString("text").takeIf { it.isNotBlank() }?.let {
-                        Entry(it, item.optBoolean("pinned", false), item.optLong("createdAt", System.currentTimeMillis()))
+                        Entry(it, item.optBoolean("pinned", false), item.optLong("createdAt", System.currentTimeMillis()), item.optString("imagePath").takeIf { path -> path.isNotBlank() && path != "null" })
                     }
                     is String -> item.takeIf { it.isNotBlank() }?.let { Entry(it, false, System.currentTimeMillis()) }
                     else -> null

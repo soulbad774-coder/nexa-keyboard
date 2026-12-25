@@ -59,3 +59,15 @@ Basic typing remains local. Translation sends only selected text after the user 
 ## AI provider setup (v0.25.0)
 
 AI setup is simplified to three choices: provider, API key, and a model picker populated from the models exposed to that API key. Gemini models are loaded from Google's `models.list` API and filtered to models supporting `generateContent`; OpenAI and Grok chat model IDs are loaded from their provider model-list endpoints. API endpoints are selected internally and are no longer editable in the setup screen. Model availability and inference capacity remain controlled by each provider and account.
+
+
+## Keyboard UX refresh (v0.26.0)
+
+- Gboard-inspired compact toolbar with emoji moved to the bottom row.
+- Removed the extra cursor-selection row; hold and slide across the spacebar to move the caret.
+- Backspace repeats while held.
+- Keyboard height resize scales key rows to use more of the available keyboard area.
+- In-keyboard AI writing panel and quick controls for provider setup, theme, height and typing layout.
+- Swipe-path capture with a lightweight offline dictionary-based glide decoder. Accuracy is not equivalent to a trained Gboard neural decoder.
+
+Clipboard history remains local (up to 500 items), with sensitive-text filtering, text search, pinning, expiry, and screenshot/image capture from compatible Android clipboard URI items. Screenshot images are stored privately on-device (maximum 8 MB each), previewable and deletable from the keyboard.
