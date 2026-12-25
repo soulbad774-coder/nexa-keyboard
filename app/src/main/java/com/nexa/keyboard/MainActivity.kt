@@ -608,7 +608,11 @@ class MainActivity : Activity() {
                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 val folder = File(filesDir, "sticker_packs").apply { mkdirs() }
                 val target = File(folder, "custom.png")
-                contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { output -> input.copyTo(output) } }
+                contentResolver.openInputStream(uri)?.use { input ->
+                    val bitmap = android.graphics.BitmapFactory.decodeStream(input) ?: throw IllegalArgumentException("Unsupported image")
+                    target.outputStream().use { output -> bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output) }
+                    bitmap.recycle()
+                }
                 prefs.edit().putBoolean("custom_sticker_imported", target.exists()).apply()
                 Toast.makeText(this, "Custom sticker imported. Open NEXA keyboard → Emoji → Stickers → Import.", Toast.LENGTH_LONG).show()
             } catch (_: Exception) {
