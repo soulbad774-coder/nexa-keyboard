@@ -408,7 +408,7 @@ class NexaImeService : InputMethodService() {
 
     /** Nine-key home row with the exact five-percent inset on each side. */
     private fun addMiddleLetterRow(root: LinearLayout, letters: String) {
-        val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
+        val row = LinearLayout(this).apply { isMotionEventSplittingEnabled = true; gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
         row.addView(View(this), LinearLayout.LayoutParams(0, 1, 0.5f))
         letters.forEachIndexed { index, char ->
             val mapped = mapLetter(char)
@@ -426,7 +426,7 @@ class NexaImeService : InputMethodService() {
 
     /** Bottom letter row: 15/10/10/10/10/10/10/10/15 percent. */
     private fun addLetterRow(root: LinearLayout, letters: String) {
-        val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
+        val row = LinearLayout(this).apply { isMotionEventSplittingEnabled = true; gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
         row.addView(key("⇧", 19f, true) { toggleShift() },
             LinearLayout.LayoutParams(0, dp(48), 1.5f).apply { setMargins(0, dp(2), 0, dp(2)) })
         letters.forEachIndexed { index, char ->
@@ -582,7 +582,7 @@ class NexaImeService : InputMethodService() {
     }
 
     private fun addCursorRow(root: LinearLayout) {
-        val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
+        val row = LinearLayout(this).apply { isMotionEventSplittingEnabled = true; gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
         fun moveCursor(delta: Int, select: Boolean) {
             val connection = currentInputConnection ?: return
             val extracted = connection.getExtractedText(ExtractedTextRequest(), 0) ?: return
@@ -604,7 +604,7 @@ class NexaImeService : InputMethodService() {
     }
 
     private fun addBottomRow(root: LinearLayout) {
-        val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
+        val row = LinearLayout(this).apply { isMotionEventSplittingEnabled = true; gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
         row.addView(key(if (symbols) "ABC" else "?123", 14f, true) {
             if (symbols) {
                 targetInput = InputTarget.EXTERNAL_HOST
@@ -615,10 +615,10 @@ class NexaImeService : InputMethodService() {
             symbols = !symbols
             emojiMode = false
             refreshKeyboard()
-        }, LinearLayout.LayoutParams(0, dp(48), 1.5f).apply { setMargins(0, dp(3), dp(3), dp(3)) })
+        }, LinearLayout.LayoutParams(0, dp(48), 1.5f).apply { setMargins(0, dp(2), 0, dp(2)) })
         val comma = key(",", 19f) { commit(",") }
         comma.setOnLongClickListener { showPunctuationPopup(comma); true }
-        row.addView(comma, LinearLayout.LayoutParams(0, dp(48), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+        row.addView(comma, LinearLayout.LayoutParams(0, dp(48), 1f).apply { setMargins(0, dp(2), 0, dp(2)) })
         val space = key("", 12f) {}
         space.contentDescription = "Space"
         space.setOnTouchListener { _, event ->
@@ -645,12 +645,12 @@ class NexaImeService : InputMethodService() {
                 else -> true
             }
         }
-        row.addView(space, LinearLayout.LayoutParams(0, dp(48), 5f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+        row.addView(space, LinearLayout.LayoutParams(0, dp(48), 5f).apply { setMargins(0, dp(2), 0, dp(2)) })
         val period = key(".", 19f) { commit(".") }
         period.setOnLongClickListener { showPunctuationPopup(period); true }
-        row.addView(period, LinearLayout.LayoutParams(0, dp(48), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+        row.addView(period, LinearLayout.LayoutParams(0, dp(48), 1f).apply { setMargins(0, dp(2), 0, dp(2)) })
         row.addView(key(actionLabel(), 15f, true) { performEnter() },
-            LinearLayout.LayoutParams(0, dp(48), 1.5f).apply { setMargins(dp(3), dp(3), 0, dp(3)) })
+            LinearLayout.LayoutParams(0, dp(48), 1.5f).apply { setMargins(0, dp(2), 0, dp(2)) })
         root.addView(row)
     }
 
@@ -920,7 +920,7 @@ class NexaImeService : InputMethodService() {
             return
         }
         matches.chunked(8).take(5).forEach { group ->
-            val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
+            val row = LinearLayout(this).apply { isMotionEventSplittingEnabled = true; gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
             group.forEach { emoji ->
                 row.addView(key(emoji, 22f) { targetInput = InputTarget.EXTERNAL_HOST; rememberEmoji(emoji); commit(emoji); emojiMode = false; refreshKeyboard() },
                     LinearLayout.LayoutParams(0, dp(42), 1f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
@@ -1412,7 +1412,7 @@ class NexaImeService : InputMethodService() {
                     refreshKeyboard()
                 }
                 button.setOnLongClickListener { startToolDrag(button, target); true }
-                row.addView(button, LinearLayout.LayoutParams(0, dp(52), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+                row.addView(button, LinearLayout.LayoutParams(0, dp(52), 1f).apply { setMargins(0, dp(2), 0, dp(2)) })
             }
             grid.addView(row)
         }
@@ -1673,6 +1673,7 @@ class NexaImeService : InputMethodService() {
         root.addView(android.widget.ScrollView(this).apply { addView(body) }, LinearLayout.LayoutParams(-1, 0, 1f))
     }
     override fun onDestroy() {
+        themeAnimator?.cancel()
         clipboardManager.removePrimaryClipChangedListener(clipboardListener)
         worker.shutdown()
         super.onDestroy()
