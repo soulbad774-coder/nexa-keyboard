@@ -26,7 +26,6 @@ class StickerContentProvider : ContentProvider() {
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         require(mode == "r") { "Read-only sticker content" }
-        val (read, write) = ParcelFileDescriptor.createPipe()
         val fileName = uri.getQueryParameter("file")
         if (!fileName.isNullOrBlank()) {
             val folderName = if (fileName.endsWith(".jpg")) "clipboard_images" else "sticker_packs"
@@ -35,6 +34,7 @@ class StickerContentProvider : ContentProvider() {
             require(file.parentFile == folder && file.isFile) { "Unknown shared image" }
             return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
         }
+        val (read, write) = ParcelFileDescriptor.createPipe()
         val sticker = uri.lastPathSegment?.take(32)?.ifBlank { "💖" } ?: "💖"
         io.execute {
             ParcelFileDescriptor.AutoCloseOutputStream(write).use { stream ->
