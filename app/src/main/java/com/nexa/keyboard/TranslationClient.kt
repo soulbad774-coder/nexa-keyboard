@@ -183,11 +183,14 @@ fun fetchAvailableModels(provider: String, apiKey: String): TranslationClient.Re
         } else {
             val list = json.optJSONArray("data") ?: JSONArray()
             (0 until list.length()).mapNotNull { i ->
-                list.optJSONObject(i)?.optString("id")?.takeIf { it.isNotBlank() }
+                list.optJSONObject(i)?.optString("id")?.takeIf { id ->
+                    id.isNotBlank() && if (provider == "Grok") id.startsWith("grok", true)
+                    else id.startsWith("gpt-", true) || id.startsWith("o1", true) || id.startsWith("o3", true) || id.startsWith("o4", true) || id.startsWith("chatgpt", true)
+                }
             }
         }.distinct().sorted()
         if (models.isEmpty()) TranslationClient.Result(error = "No text-generation models were returned for this API key.")
-        else TranslationClient.Result(text = models.joinToString("\\n"))
+        else TranslationClient.Result(text = models.joinToString("\n"))
     } catch (_: Exception) {
         TranslationClient.Result(error = "Could not load models. Check internet and try again.")
     }
