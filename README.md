@@ -11,7 +11,8 @@ One combined Android APK: local/offline typing foundation plus optional provider
 - Light, Dark and Ocean keyboard themes selectable in settings.
 - Basic script-mapped Hindi Devanagari, Kashmiri Devanagari, Kashmiri Arabic, Urdu Arabic and Punjabi Gurmukhi key output; these are simple phonetic mappings, not standards-compliant full language keyboard layouts.
 - Optional double-space period insertion with sentence capitalization.
-- AI Writing Studio with provider-backed grammar correction, natural rewrite, concise rewrite, professional/friendly tone, smart reply, summary, Hinglish translation and custom prompt. Results can be copied; online consent and a configured provider are required.\n- Optional provider-backed selected-text translation to Hinglish. The source language can be selected as English or Kashmiri. Only the provider's Hinglish result is inserted.
+- AI Writing Studio with provider-backed grammar correction, natural rewrite, concise rewrite, professional/friendly tone, smart reply, summary, Hinglish translation and custom prompt. Results can be copied; online consent and a configured provider are required.
+- Optional provider-backed selected-text translation to Hinglish. The source language can be selected as English or Kashmiri. Only the provider's Hinglish result is inserted.
 - Gemini and OpenAI-compatible providers (including compatible GPT/Grok endpoints) with configurable endpoint and model.
 - API key encrypted at rest using Android Keystore AES-GCM.
 - Online translation requires a separate user consent toggle and an explicit tap on Translate. Password/private fields are blocked.
