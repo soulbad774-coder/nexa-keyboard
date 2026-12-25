@@ -42,7 +42,7 @@ class NexaImeService : InputMethodService() {
     private val density get() = resources.displayMetrics.density
     private fun dp(v: Int) = (v * density).roundToInt()
     private val theme get() = prefs.getString("keyboard_theme", "Light") ?: "Light"
-    private val darkTheme get() = theme == "Dark" || theme == "iOS"
+    private val darkTheme get() = theme == "Dark"
     private val keyHeight get() = prefs.getInt("key_height", 38).coerceIn(28, 54)
     private val keyTextScale get() = prefs.getInt("key_text_scale", 100).coerceIn(75, 140) / 100f
     private val keyGap get() = prefs.getInt("key_gap", 1).coerceIn(0, 5)
