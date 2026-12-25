@@ -15,13 +15,13 @@ One combined Android APK: local/offline typing foundation plus optional provider
 - Gemini and OpenAI-compatible providers (including compatible GPT/Grok endpoints) with configurable endpoint and model.
 - API key encrypted at rest using Android Keystore AES-GCM.
 - Online translation requires a separate user consent toggle and an explicit tap on Translate. Password/private fields are blocked.
-- Optional local typing personalization stores word counts only, not messages; suggestions are local and can be cleared. The top 30 learned words are also passed as vocabulary hints to a translation request after the user explicitly selects text and taps Translate; they are used only to guide wording, never to override meaning. Learning is off by default and excludes sensitive editor types.
+- Optional local typing personalization stores word counts and adjacent-word frequency pairs only, never complete messages; suggestions use locally learned next-word patterns and can be cleared. The top 30 learned words are also passed as vocabulary hints to a translation request after the user explicitly selects text and taps Translate; they are used only to guide wording, never to override meaning. Learning is off by default and excludes sensitive editor types.
 
 ## Limitations — not complete
 
 - Kashmiri translation quality depends on the selected remote model; it has not been validated by Kashmiri native speakers. There is no bundled verified Kashmiri offline model or dictionary.
 - Offline mode keeps keyboard typing functional but does not currently provide full offline English/Kashmiri translation.
-- No standards-compliant full multilingual keyboard layouts, predictive autocorrect engine, swipe typing, voice typing, voice typing, swipe typing, floating mode or bundled offline translation model yet.
+- No standards-compliant full multilingual keyboard layouts, advanced predictive autocorrect engine, swipe typing, voice typing, floating mode or bundled offline translation model yet.
 - Provider credentials are encrypted on-device, but any API key used by a client app can still be extracted by a sufficiently capable attacker from a compromised device/runtime. A private backend is safer for production.
 
 ## Build
@@ -51,4 +51,4 @@ For GPT/Grok/custom OpenAI-compatible services use that provider's chat-completi
 
 ## Privacy
 
-Basic typing remains local. Translation sends only selected text after the user enables consent and taps Translate. The API key is stored encrypted with Android Keystore. Local word learning is opt-in, stores word counts only, and avoids password/email/URI and no-personalized-learning fields. Clear learned words at any time in app settings.
+Basic typing remains local. Translation sends only selected text after the user enables consent and taps Translate. The API key is stored encrypted with Android Keystore. Local word learning is opt-in, stores word counts and adjacent-word frequency pairs only (not messages), and avoids password/email/URI and no-personalized-learning fields. Clear learned words at any time in app settings.
