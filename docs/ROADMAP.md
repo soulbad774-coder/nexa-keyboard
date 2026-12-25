@@ -31,12 +31,15 @@
 
 ## Phase 3 — Typing intelligence
 
-- [x] Basic local word suggestions and opt-in adjacent-word next-word learning\n- [ ] Advanced context-aware next-word ranking and model-backed suggestions
-- [x] Conservative offline typo corrections and personal dictionary\n- [ ] Advanced autocorrect engine
+- [x] Basic local word suggestions and opt-in adjacent-word next-word learning
+- [ ] Advanced context-aware next-word ranking and model-backed suggestions
+- [x] Conservative offline typo corrections and personal dictionary
+- [ ] Advanced autocorrect engine
 - [ ] Multi-word context ranking, phrase completion and shortcuts
 - [ ] Double-space punctuation and capitalization
 - [ ] Cursor movement and selection assistance
-- [x] Adjustable width and left/center/right one-handed alignment\n- [ ] Floating keyboard
+- [x] Adjustable width and left/center/right one-handed alignment
+- [ ] Floating keyboard
 - [ ] Swipe typing feasibility evaluation
 
 ## Phase 4 — Appearance and ergonomics
