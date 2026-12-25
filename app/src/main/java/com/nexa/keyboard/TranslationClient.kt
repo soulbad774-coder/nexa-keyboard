@@ -22,6 +22,8 @@ object TranslationClient {
             ?: "gemini-2.0-flash"
         val endpoint = prefs.getString("ai_endpoint", "")?.trim().orEmpty()
         if (endpoint.isBlank()) return Result(error = "Add the provider endpoint in NEXA settings.")
+        if (!endpoint.startsWith("https://", ignoreCase = true))
+            return Result(error = "For API-key safety, use an HTTPS provider endpoint.")
         val lang = if (sourceLanguage == "Kashmiri") "Kashmiri" else "English"
         val prompt = "Translate the following $lang text into natural everyday Indian Hinglish. " +
             "Return ONLY the Hinglish translation in Roman script. Do not include the source text, " +
@@ -88,6 +90,8 @@ fun write(context: Context, instruction: String, source: String): TranslationCli
     val model = prefs.getString("ai_model", if (provider == "Gemini") "gemini-2.0-flash" else "gpt-4o-mini") ?: "gemini-2.0-flash"
     val endpoint = prefs.getString("ai_endpoint", "")?.trim().orEmpty()
     if (endpoint.isBlank()) return TranslationClient.Result(error = "Add the provider endpoint in NEXA settings.")
+    if (!endpoint.startsWith("https://", ignoreCase = true))
+        return TranslationClient.Result(error = "For API-key safety, use an HTTPS provider endpoint.")
     val prompt = "You are NEXA Writing Assistant. Follow this task exactly: $instruction. " +
         "Return only the finished text, with no prefatory explanation or markdown fences unless the task asks for formatting. " +
         "Preserve the user's intended meaning, names and facts. Text:\\n$source"
@@ -118,7 +122,15 @@ fun write(context: Context, instruction: String, source: String): TranslationCli
             val output = if (isGemini) json.getJSONArray("candidates").getJSONObject(0)
                 .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text")
             else json.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
-            output.trim().takeIf { it.isNotBlank() }?.let { TranslationClient.Result(text = it) } ?: TranslationClient.Result(error = "The provider returned an empty response.")
+            val clean = output.trim()
+            when {
+                clean.isBlank() -> TranslationClient.Result(error = "The provider returned an empty response.")
+                instruction.contains("Hinglish", ignoreCase = true) &&
+                    instruction.contains("Roman script", ignoreCase = true) &&
+                    clean.any { it.isLetter() && it.code > 127 } ->
+                    TranslationClient.Result(error = "The provider did not return Roman Hinglish. Try another model or provider.")
+                else -> TranslationClient.Result(text = clean.take(20000))
+            }
         }
     } catch (_: Exception) {
         TranslationClient.Result(error = "AI request failed. Check your internet, endpoint, API key and model.")
@@ -138,6 +150,8 @@ fun testProvider(
     val key = keyInput.trim().ifBlank { SecretStore.read(context).orEmpty() }
     if (key.isBlank()) return TranslationClient.Result(error = "Enter an API key first.")
     if (endpoint.isBlank()) return TranslationClient.Result(error = "Enter the provider endpoint first.")
+    if (!endpoint.startsWith("https://", ignoreCase = true))
+        return TranslationClient.Result(error = "For API-key safety, use an HTTPS provider endpoint.")
     return try {
         val isGemini = provider == "Gemini"
         val urlText = if (isGemini) {
