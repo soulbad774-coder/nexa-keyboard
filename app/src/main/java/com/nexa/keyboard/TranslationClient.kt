@@ -155,8 +155,10 @@ fun fetchAvailableModels(provider: String, apiKey: String): TranslationClient.Re
     val url = when (provider) {
         "Gemini" -> "https://generativelanguage.googleapis.com/v1beta/models?key=" + URLEncoder.encode(key, "UTF-8")
         "OpenAI" -> "https://api.openai.com/v1/models"
+        "OpenRouter" -> "https://openrouter.ai/api/v1/models"
+        "Groq" -> "https://api.groq.com/openai/v1/models"
         "Grok" -> "https://api.x.ai/v1/models"
-        else -> return TranslationClient.Result(error = "Choose a supported provider.")
+        else -> return TranslationClient.Result(error = "Custom providers need a compatible /models endpoint configured.")
     }
     return try {
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -185,8 +187,11 @@ fun fetchAvailableModels(provider: String, apiKey: String): TranslationClient.Re
             val list = json.optJSONArray("data") ?: JSONArray()
             (0 until list.length()).mapNotNull { i ->
                 list.optJSONObject(i)?.optString("id")?.takeIf { id ->
-                    id.isNotBlank() && if (provider == "Grok") id.startsWith("grok", true)
-                    else id.startsWith("gpt-", true) || id.startsWith("o1", true) || id.startsWith("o3", true) || id.startsWith("o4", true) || id.startsWith("chatgpt", true)
+                    id.isNotBlank() && when (provider) {
+                        "Grok" -> id.startsWith("grok", true)
+                        "OpenAI" -> id.startsWith("gpt-", true) || id.startsWith("o1", true) || id.startsWith("o3", true) || id.startsWith("o4", true) || id.startsWith("chatgpt", true)
+                        else -> true
+                    }
                 }
             }
         }.distinct().sorted()
