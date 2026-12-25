@@ -80,7 +80,7 @@ class MainActivity : Activity() {
 
         content.addView(section("Translation & AI provider"))
         content.addView(TextView(this).apply {
-            text = "Online translation sends only the text you select after you tap Translate. It is off until you enable consent below."
+            text = "When you tap Translate, NEXA sends the selected text and, only if local learning is enabled, up to 30 frequently used words as wording hints. Online use is off until you enable consent below."
             textSize = 13f; setTextColor(0xFF687080.toInt())
         })
         val provider = Spinner(this).apply {
@@ -124,7 +124,7 @@ class MainActivity : Activity() {
         }
         content.addView(apiKey)
         content.addView(Switch(this).apply {
-            text = "Allow online translation when I tap Translate"
+            text = "Allow selected text and optional learned-word hints to be sent for translation"
             setTextColor(0xFF343946.toInt())
             isChecked = prefs.getBoolean("online_translation_consent", false)
             setOnCheckedChangeListener { _, checked ->
