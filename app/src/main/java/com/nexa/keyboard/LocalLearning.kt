@@ -29,6 +29,44 @@ object LocalLearning {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs.edit().putInt(clean, (prefs.getInt(clean, 0) + 1).coerceAtMost(10000)).apply()
     }
+    private const val BIGRAM_PREFS = "nexa_word_pairs"
+
+    /** Learns adjacent words only when local learning is enabled and the editor is not private. */
+    fun recordNextWord(context: Context, previousWord: String, word: String, editor: EditorInfo?) {
+        val settings = context.getSharedPreferences("nexa_settings", Context.MODE_PRIVATE)
+        if (!settings.getBoolean("local_learning_enabled", false)) return
+        val type = editor?.inputType ?: InputType.TYPE_CLASS_TEXT
+        val klass = type and InputType.TYPE_MASK_CLASS
+        val variation = type and InputType.TYPE_MASK_VARIATION
+        val noLearning = ((editor?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
+        val privateEditor = noLearning ||
+            (klass == InputType.TYPE_CLASS_TEXT &&
+                (variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                 variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+                 variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
+                 variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
+                 variation == InputType.TYPE_TEXT_VARIATION_URI)) ||
+            (klass == InputType.TYPE_CLASS_NUMBER && variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+        if (privateEditor) return
+        val previous = previousWord.lowercase(Locale.ROOT).trim()
+        val next = word.lowercase(Locale.ROOT).trim()
+        if (previous.length !in 1..32 || next.length !in 2..32 ||
+            !previous.all { it.isLetter() || it == '\\'' } ||
+            !next.all { it.isLetter() || it == '\\'' }) return
+        val key = "$previous|$next"
+        val prefs = context.getSharedPreferences(BIGRAM_PREFS, Context.MODE_PRIVATE)
+        prefs.edit().putInt(key, (prefs.getInt(key, 0) + 1).coerceAtMost(10000)).apply()
+    }
+
+    private fun learnedNextWords(context: Context, previousWord: String, limit: Int): List<String> {
+        if (previousWord.isBlank()) return emptyList()
+        val prefix = previousWord.lowercase(Locale.ROOT).trim() + "|"
+        return context.getSharedPreferences(BIGRAM_PREFS, Context.MODE_PRIVATE).all
+            .filter { it.key.startsWith(prefix) && it.value is Int }
+            .entries.sortedByDescending { it.value as Int }
+            .take(limit).map { it.key.substringAfter("|") }
+    }
+
     fun topWords(context: Context, limit: Int = 3): List<String> =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).all
             .filterValues { it is Int }
@@ -74,7 +112,7 @@ object LocalLearning {
         ).map { it.trim() }.filter { it.isNotEmpty() }
         val p = prefix.lowercase(Locale.ROOT)
         val previous = previousWord.lowercase(Locale.ROOT).trim()
-        val contextWords = common[previous].orEmpty()
+        val contextWords = (learnedNextWords(context, previous, limit) + common[previous].orEmpty()).distinct()
         val learnedEnabled = context.getSharedPreferences("nexa_settings", Context.MODE_PRIVATE).getBoolean("local_learning_enabled", false)
         val learned = if (learnedEnabled) topWords(context, 80) else emptyList()
         val candidates = if (p.isNotEmpty()) {
@@ -102,6 +140,6 @@ object LocalLearning {
         return if (word.firstOrNull()?.isUpperCase() == true) fixed.replaceFirstChar { it.uppercase() } else fixed
     }
     fun clear(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()\n        context.getSharedPreferences(BIGRAM_PREFS, Context.MODE_PRIVATE).edit().clear().apply()
     }
 }
