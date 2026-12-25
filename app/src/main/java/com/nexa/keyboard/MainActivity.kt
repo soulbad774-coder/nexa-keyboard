@@ -377,6 +377,18 @@ class MainActivity : Activity() {
         panel.addView(TextView(this).apply { text = "Action" }); panel.addView(mode)
         panel.addView(prompt); panel.addView(TextView(this).apply { text = "Input text" }); panel.addView(source)
         panel.addView(TextView(this).apply { text = "Result" }); panel.addView(output); panel.addView(status)
+        panel.addView(Button(this).apply {
+            text = "Copy result"
+            isAllCaps = false
+            setOnClickListener {
+                val value = output.text.toString()
+                if (value.isNotBlank()) {
+                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("NEXA AI result", value))
+                    Toast.makeText(this@MainActivity, "AI result copied", Toast.LENGTH_SHORT).show()
+                } else Toast.makeText(this@MainActivity, "Generate a result first", Toast.LENGTH_SHORT).show()
+            }
+        })
         val scroll = ScrollView(this).apply { addView(panel) }
         val dialog = android.app.AlertDialog.Builder(this).setTitle("NEXA AI Writing Studio")
             .setView(scroll).setNegativeButton("Close", null)
@@ -443,6 +455,35 @@ class MainActivity : Activity() {
         val endpoint = EditText(this).apply { hint = "API endpoint"; setSingleLine(true); setText(prefs.getString("ai_endpoint", "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent")) }
         panel.addView(TextView(this).apply { text = "Provider" }); panel.addView(provider)
         panel.addView(model); panel.addView(key); panel.addView(reveal); panel.addView(endpoint)
+        val testStatus = TextView(this).apply {
+            text = "Test your current provider settings before saving."
+            textSize = 12f
+            setTextColor(0xFF687080.toInt())
+        }
+        val testButton = Button(this).apply {
+            text = "Test connection"
+            isAllCaps = false
+            setOnClickListener {
+                isEnabled = false
+                testStatus.text = "Testing provider connection…"
+                val selectedProvider = if (provider.selectedItemPosition == 0) "Gemini" else "OpenAI-compatible"
+                Thread {
+                    val result = testProvider(
+                        this@MainActivity,
+                        selectedProvider,
+                        model.text.toString(),
+                        endpoint.text.toString(),
+                        key.text.toString()
+                    )
+                    Handler(Looper.getMainLooper()).post {
+                        testStatus.text = result.error ?: result.text ?: "Unknown provider response."
+                        isEnabled = true
+                    }
+                }.start()
+            }
+        }
+        panel.addView(testButton)
+        panel.addView(testStatus)
         android.app.AlertDialog.Builder(this).setTitle("NEXA AI setup").setView(panel)
             .setNegativeButton("Cancel", null)
             .setNeutralButton("Clear key") { _, _ -> SecretStore.save(this, ""); Toast.makeText(this, "Key cleared. Paste a new one when needed.", Toast.LENGTH_LONG).show() }
