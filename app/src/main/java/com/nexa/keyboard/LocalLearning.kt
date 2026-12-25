@@ -51,8 +51,8 @@ object LocalLearning {
         val previous = previousWord.lowercase(Locale.ROOT).trim()
         val next = word.lowercase(Locale.ROOT).trim()
         if (previous.length !in 1..32 || next.length !in 2..32 ||
-            !previous.all { it.isLetter() || it == '\\'' } ||
-            !next.all { it.isLetter() || it == '\\'' }) return
+            !previous.all { it.isLetter() } ||
+            !next.all { it.isLetter() }) return
         val key = "$previous|$next"
         val prefs = context.getSharedPreferences(BIGRAM_PREFS, Context.MODE_PRIVATE)
         prefs.edit().putInt(key, (prefs.getInt(key, 0) + 1).coerceAtMost(10000)).apply()
@@ -140,6 +140,7 @@ object LocalLearning {
         return if (word.firstOrNull()?.isUpperCase() == true) fixed.replaceFirstChar { it.uppercase() } else fixed
     }
     fun clear(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()\n        context.getSharedPreferences(BIGRAM_PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+        context.getSharedPreferences(BIGRAM_PREFS, Context.MODE_PRIVATE).edit().clear().apply()
     }
 }
