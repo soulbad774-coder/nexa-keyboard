@@ -121,7 +121,7 @@ class MainActivity : Activity() {
         theme.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
             override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
-                prefs.edit().putString("keyboard_theme", listOf("Light", "Dark", "Ocean", "iOS")[position]).apply()
+                prefs.edit().putString("keyboard_theme", listOf("Light", "Dark", "AMOLED", "Ocean", "iOS")[position]).apply()
             }
         }
         content.addView(theme)
