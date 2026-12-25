@@ -205,6 +205,25 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Provider settings saved on this device", Toast.LENGTH_SHORT).show()
         })
 
+        content.addView(section("Personal dictionary"))
+        content.addView(TextView(this).apply {
+            text = "Add names, slang and custom words. These stay on this device and can appear in offline suggestions."
+            textSize = 13f; setTextColor(0xFF687080.toInt())
+        })
+        val personalWord = editField("Personal word", "Type a word to add")
+        content.addView(personalWord)
+        content.addView(action("Add word to personal dictionary") {
+            val word = personalWord.text.toString()
+            if (PersonalDictionary.add(this, word)) {
+                personalWord.text.clear()
+                Toast.makeText(this, "Word added to your local dictionary", Toast.LENGTH_SHORT).show()
+            } else Toast.makeText(this, "Enter a valid word (2–40 letters)", Toast.LENGTH_SHORT).show()
+        })
+        content.addView(action("Clear personal dictionary") {
+            getSharedPreferences("nexa_personal_dictionary", Context.MODE_PRIVATE).edit().clear().apply()
+            Toast.makeText(this, "Personal dictionary cleared", Toast.LENGTH_SHORT).show()
+        })
+
         content.addView(section("Daily typing learning"))
         content.addView(Switch(this).apply {
             text = "Learn my frequently used words on this device"
