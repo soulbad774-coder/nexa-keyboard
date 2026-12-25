@@ -71,7 +71,7 @@ class MainActivity : Activity() {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
             override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
                 prefs.edit().putString("app_theme", appThemeOptions[position]).apply()
-                val dark = appThemeOptions[position] == "Dark"
+                val dark = appThemeOptions[position] == "Dark" || (appThemeOptions[position] == "System" && (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES)
                 content.setBackgroundColor(if (dark) 0xFF171A21.toInt() else 0xFFF4F5F8.toInt())
                 for (index in 0 until content.childCount) {
                     val child = content.getChildAt(index)
@@ -115,8 +115,8 @@ class MainActivity : Activity() {
         content.addView(heightLabel); content.addView(seek)
         content.addView(fieldLabel("Keyboard theme"))
         val theme = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Light", "Dark", "Ocean", "iOS"))
-            setSelection(listOf("Light", "Dark", "Ocean", "iOS").indexOf(prefs.getString("keyboard_theme", "Light")).coerceAtLeast(0))
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Light", "Dark", "AMOLED", "Ocean", "iOS"))
+            setSelection(listOf("Light", "Dark", "AMOLED", "Ocean", "iOS").indexOf(prefs.getString("keyboard_theme", "Light")).coerceAtLeast(0))
         }
         theme.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
