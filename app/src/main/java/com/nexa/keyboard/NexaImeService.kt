@@ -239,7 +239,7 @@ class NexaImeService : InputMethodService() {
     private fun commit(value: String) {
         if (!privateField && value.any { it.isWhitespace() || it in ".,!?;:" }) {
             val before = currentInputConnection?.getTextBeforeCursor(80, 0)?.toString().orEmpty()
-            val word = Regex("[\\p{L}]{2,32}$").find(before)?.value
+            val word = Regex("[A-Za-z]{2,32}$").find(before)?.value
             if (word != null) LocalLearning.record(this, word, currentInputEditorInfo)
         }
         currentInputConnection?.commitText(value, 1)
