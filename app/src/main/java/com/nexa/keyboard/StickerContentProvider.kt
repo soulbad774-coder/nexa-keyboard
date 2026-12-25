@@ -18,7 +18,7 @@ import java.util.concurrent.Executors
 /** Tiny generated PNG sticker provider. Each request is rendered locally, with no downloaded assets. */
 class StickerContentProvider : ContentProvider() {
     override fun onCreate() = true
-    override fun getType(uri: Uri): String = "image/png"
+    override fun getType(uri: Uri): String = if (uri.getQueryParameter("file")?.endsWith(".jpg") == true) "image/jpeg" else "image/png"
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor? = null
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
     override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
@@ -27,11 +27,12 @@ class StickerContentProvider : ContentProvider() {
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         require(mode == "r") { "Read-only sticker content" }
         val (read, write) = ParcelFileDescriptor.createPipe()
-        val screenshotName = uri.getQueryParameter("file")
-        if (!screenshotName.isNullOrBlank()) {
-            val folder = File(context!!.filesDir, "clipboard_images").canonicalFile
-            val file = File(folder, screenshotName).canonicalFile
-            require(file.parentFile == folder && file.isFile) { "Unknown screenshot" }
+        val fileName = uri.getQueryParameter("file")
+        if (!fileName.isNullOrBlank()) {
+            val folderName = if (fileName.endsWith(".jpg")) "clipboard_images" else "sticker_packs"
+            val folder = File(requireNotNull(context).filesDir, folderName).canonicalFile
+            val file = File(folder, fileName).canonicalFile
+            require(file.parentFile == folder && file.isFile) { "Unknown shared image" }
             return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
         }
         val sticker = uri.lastPathSegment?.take(32)?.ifBlank { "💖" } ?: "💖"
