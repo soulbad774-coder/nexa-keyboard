@@ -585,7 +585,7 @@ class MainActivity : Activity() {
         android.app.AlertDialog.Builder(this).setTitle("NEXA AI setup").setView(panel)
             .setNegativeButton("Cancel", null)
             .setNeutralButton("Clear key") { _, _ ->
-                AiConfigStore.clear(this)
+                AiConfigStore.clearKey(this)
                 Toast.makeText(this, "API key cleared from this device", Toast.LENGTH_LONG).show()
             }
             .setPositiveButton("Save securely") { _, _ ->
