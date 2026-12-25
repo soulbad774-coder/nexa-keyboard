@@ -303,10 +303,11 @@ class NexaImeService : InputMethodService() {
         }
         center.setOnDragListener { _, event -> handleShortcutDrop(event, pinnedTools().size) }
         row.addView(center, LinearLayout.LayoutParams(0, dp(46), 1f))
-        val mic = key("🎙", 15f, true) {
-            Toast.makeText(this, "Voice typing is not enabled yet.", Toast.LENGTH_SHORT).show()
+        val mic = key(if (privateField) "⊘" else "🎙", 15f, true) {
+            if (privateField) Toast.makeText(this, "Voice input is disabled in restricted fields.", Toast.LENGTH_SHORT).show()
+            else Toast.makeText(this, "Voice typing is not enabled yet.", Toast.LENGTH_SHORT).show()
         }
-        mic.contentDescription = "Voice typing"
+        mic.contentDescription = if (privateField) "Voice input disabled in restricted field" else "Voice typing"
         row.addView(mic, LinearLayout.LayoutParams(dp(40), dp(40)).apply { setMargins(dp(3), dp(1), dp(1), dp(1)) })
         root.addView(row)
     }
@@ -585,9 +586,10 @@ class NexaImeService : InputMethodService() {
             targetInput = InputTarget.EXTERNAL_HOST
             emojiMode = false
             refreshKeyboard()
-        }, LinearLayout.LayoutParams(0, dp(48), 1.5f).apply { setMargins(0, dp(2), dp(3), dp(2)) })
-        row.addView(key(",", 19f) { commit(",") },
-            LinearLayout.LayoutParams(0, dp(48), 1f).apply { setMargins(dp(3), dp(2), dp(3), dp(2)) })
+        }, LinearLayout.LayoutParams(0, dp(48), 1.5f).apply { setMargins(0, dp(3), dp(3), dp(3)) })
+        val comma = key(",", 19f) { commit(",") }
+        comma.setOnLongClickListener { showPunctuationPopup(comma); true }
+        row.addView(comma, LinearLayout.LayoutParams(0, dp(48), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
         val space = key("", 12f) {}
         space.contentDescription = "Space"
         space.setOnTouchListener { _, event ->
@@ -614,12 +616,29 @@ class NexaImeService : InputMethodService() {
                 else -> true
             }
         }
-        row.addView(space, LinearLayout.LayoutParams(0, dp(48), 5f).apply { setMargins(dp(3), dp(2), dp(3), dp(2)) })
-        row.addView(key(".", 19f) { commit(".") },
-            LinearLayout.LayoutParams(0, dp(48), 1f).apply { setMargins(dp(3), dp(2), dp(3), dp(2)) })
+        row.addView(space, LinearLayout.LayoutParams(0, dp(48), 5f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+        val period = key(".", 19f) { commit(".") }
+        period.setOnLongClickListener { showPunctuationPopup(period); true }
+        row.addView(period, LinearLayout.LayoutParams(0, dp(48), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
         row.addView(key(actionLabel(), 15f, true) { performEnter() },
-            LinearLayout.LayoutParams(0, dp(48), 1.5f).apply { setMargins(dp(3), dp(2), 0, dp(2)) })
+            LinearLayout.LayoutParams(0, dp(48), 1.5f).apply { setMargins(dp(3), dp(3), 0, dp(3)) })
         root.addView(row)
+    }
+
+    private fun showPunctuationPopup(anchor: View) {
+        val symbols = listOf(".", ",", "?", "!", "'", "\"", "-", "@", "/", ":")
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            setBackgroundColor(if (darkTheme) Color.rgb(35, 39, 48) else Color.rgb(235, 239, 246))
+        }
+        val popup = android.widget.PopupWindow(row, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, dp(52), true)
+        symbols.forEach { symbol ->
+            row.addView(key(symbol, 18f) { commit(symbol); popup.dismiss() },
+                LinearLayout.LayoutParams(dp(38), dp(42)).apply { setMargins(dp(1), 0, dp(1), 0) })
+        }
+        popup.elevation = dp(8).toFloat()
+        popup.showAtLocation(anchor, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, 0, dp(58))
     }
 
     private fun actionLabel(): String = when (currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION)) {
