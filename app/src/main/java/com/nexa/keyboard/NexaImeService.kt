@@ -1,35 +1,62 @@
 package com.nexa.keyboard
 
-import android.inputmethodservice.InputMethodService
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.inputmethodservice.InputMethodService
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.text.InputType
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 class NexaImeService : InputMethodService() {
-    private var keyboardRoot: LinearLayout? = null
     private var currentHeight = 270
+    private var shifted = false
+    private var symbols = false
+    private var privateField = false
+    private var emojiMode = false
     private var dragStartY = 0f
     private var dragStartHeight = 0
+    private var spaceDownX = 0f
+    private var spaceDownY = 0f
     private val prefs by lazy { getSharedPreferences("nexa_settings", Context.MODE_PRIVATE) }
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).roundToInt()
+    private val density get() = resources.displayMetrics.density
+    private fun dp(v: Int) = (v * density).roundToInt()
 
     override fun onCreate() {
         super.onCreate()
         currentHeight = prefs.getInt("keyboard_height", 270)
     }
 
-    override fun onCreateInputView(): View {
+    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        val inputType = info?.inputType ?: InputType.TYPE_CLASS_TEXT
+        val variation = inputType and InputType.TYPE_MASK_VARIATION
+        privateField = (inputType and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT &&
+            (variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+             variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+             variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)
+        shifted = (inputType and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) != 0
+        emojiMode = false
+        symbols = false
         currentHeight = prefs.getInt("keyboard_height", 270)
-        return buildKeyboard()
+        setInputView(buildKeyboard())
     }
+
+    override fun onCreateInputView(): View = buildKeyboard()
 
     private fun buildKeyboard(): View {
         val root = LinearLayout(this).apply {
@@ -38,15 +65,14 @@ class NexaImeService : InputMethodService() {
             setBackgroundColor(Color.rgb(218, 222, 230))
             layoutParams = LinearLayout.LayoutParams(-1, dp(currentHeight))
         }
-        keyboardRoot = root
         val handle = TextView(this).apply {
-            text = "━━"; gravity = Gravity.CENTER; textSize = 14f
-            setTextColor(Color.rgb(100, 108, 122))
+            text = "━  Resize"; gravity = Gravity.CENTER; textSize = 11f
+            setTextColor(Color.rgb(90, 99, 114))
             setOnTouchListener { _, event ->
                 when (event.action) {
                     MotionEvent.ACTION_DOWN -> { dragStartY = event.rawY; dragStartHeight = currentHeight; true }
                     MotionEvent.ACTION_MOVE -> {
-                        val delta = ((dragStartY - event.rawY) / resources.displayMetrics.density).roundToInt()
+                        val delta = ((dragStartY - event.rawY) / density).roundToInt()
                         currentHeight = (dragStartHeight + delta).coerceIn(180, 420)
                         prefs.edit().putInt("keyboard_height", currentHeight).apply()
                         root.layoutParams = root.layoutParams.apply { height = dp(currentHeight) }
@@ -56,80 +82,175 @@ class NexaImeService : InputMethodService() {
                 }
             }
         }
-        root.addView(handle, LinearLayout.LayoutParams(-1, dp(20)))
+        root.addView(handle, LinearLayout.LayoutParams(-1, dp(19)))
+
         val toolbar = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
-        listOf("☺", "▤", "⇄", "AI", "⋯").forEach { label ->
-            toolbar.addView(key(label, 13f) {
-                when(label) {
-                    "☺" -> showEmojiKeys(root)
-                    "▤" -> showClipboardInfo()
-                    "⇄" -> showLanguageKeys(root)
+        val actions = listOf("☺", "▤", "⇄", "AI")
+        actions.forEach { label ->
+            toolbar.addView(key(label, 15f, false) {
+                when (label) {
+                    "☺" -> { emojiMode = !emojiMode; symbols = false; refreshKeyboard() }
+                    "▤" -> pasteClipboard()
+                    "⇄" -> showTranslateInfo()
                     "AI" -> showAiInfo()
-                    else -> showLanguageKeys(root)
                 }
-            }, LinearLayout.LayoutParams(0, dp(36), 1f))
+            }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
         }
         root.addView(toolbar)
-        val suggestions = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
-        listOf("NEXA", "Hello", "Thanks").forEach { word ->
-            suggestions.addView(key(word, 13f) { commit(word) }, LinearLayout.LayoutParams(0, dp(34), 1f))
+
+        if (emojiMode) {
+            addEmojiPanel(root)
+            return root
         }
-        root.addView(suggestions)
-        val rows = listOf("qwertyuiop", "asdfghjkl", "⇧zxcvbnm⌫")
-        rows.forEachIndexed { index, chars ->
-            val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
-            chars.forEach { ch ->
-                val label = ch.toString()
-                row.addView(key(label, 19f) {
-                    when(label) {
-                        "⌫" -> currentInputConnection?.deleteSurroundingText(1, 0)
-                        "⇧" -> showCapsInfo()
-                        else -> commit(label)
-                    }
-                }, LinearLayout.LayoutParams(0, dp(46), 1f).apply {
-                    setMargins(dp(2), dp(3), dp(2), dp(3))
-                })
+
+        if (!privateField) {
+            val suggestion = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
+            suggestion.addView(TextView(this).apply {
+                text = if (symbols) "Symbols" else "NEXA Keyboard"
+                textSize = 12f; gravity = Gravity.CENTER; setTextColor(Color.rgb(90, 99, 114))
+            }, LinearLayout.LayoutParams(-1, dp(30)))
+            root.addView(suggestion)
+        } else {
+            root.addView(TextView(this).apply {
+                text = "Private field • suggestions disabled"
+                textSize = 11f; gravity = Gravity.CENTER; setTextColor(Color.rgb(90, 99, 114))
+            }, LinearLayout.LayoutParams(-1, dp(30)))
+        }
+
+        val inputClass = currentInputEditorInfo?.inputType?.and(InputType.TYPE_MASK_CLASS) ?: InputType.TYPE_CLASS_TEXT
+        when {
+            inputClass == InputType.TYPE_CLASS_NUMBER -> addRows(root, listOf("123", "456", "789"), true)
+            inputClass == InputType.TYPE_CLASS_PHONE -> addRows(root, listOf("123", "456", "789"), true)
+            else -> {
+                if (symbols) {
+                    addRows(root, listOf("1234567890", "@#$%&*-+()", "!\"':;/?"))
+                } else {
+                    if (prefs.getBoolean("number_row", false)) addRows(root, listOf("1234567890"))
+                    addRows(root, listOf("qwertyuiop", "asdfghjkl"))
+                    addLetterRow(root, "zxcvbnm")
+                }
             }
-            root.addView(row)
         }
-        val bottom = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
-        bottom.addView(key("?123", 14f) { showLanguageKeys(root) }, LinearLayout.LayoutParams(dp(58), dp(46)))
-        bottom.addView(key(",", 18f) { commit(",") }, LinearLayout.LayoutParams(dp(42), dp(46)))
-        bottom.addView(key("English ⌄", 13f) { showLanguageKeys(root) }, LinearLayout.LayoutParams(0, dp(46), 1f))
-        bottom.addView(key(".", 18f) { commit(".") }, LinearLayout.LayoutParams(dp(42), dp(46)))
-        bottom.addView(key("↵", 20f) { performEnter() }, LinearLayout.LayoutParams(dp(58), dp(46)))
-        root.addView(bottom)
+        addBottomRow(root, inputClass)
         return root
     }
 
-    private fun key(label: String, size: Float, action: () -> Unit) = TextView(this).apply {
-        text = label; textSize = size; gravity = Gravity.CENTER; setTextColor(Color.rgb(32, 37, 48))
-        typeface = if (label == "AI") Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-        background = GradientDrawable().apply {
-            setColor(Color.rgb(250, 251, 253)); cornerRadius = dp(7).toFloat()
+    private fun addRows(root: LinearLayout, rows: List<String>, numeric: Boolean = false) {
+        rows.forEach { chars ->
+            val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
+            chars.forEach { char ->
+                val value = char.toString()
+                row.addView(key(value, if (numeric) 20f else 17f) { commit(value) },
+                    LinearLayout.LayoutParams(0, dp(43), 1f).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
+            }
+            root.addView(row)
         }
-        setOnClickListener { action() }
     }
 
+    private fun addLetterRow(root: LinearLayout, letters: String) {
+        val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
+        row.addView(key("⇧", 17f, true) { shifted = !shifted; refreshKeyboard() },
+            LinearLayout.LayoutParams(dp(43), dp(43)).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
+        letters.forEach { char ->
+            val value = if (shifted) char.uppercaseChar().toString() else char.toString()
+            row.addView(key(value, 18f) { commit(value); if (shifted) { shifted = false; refreshKeyboard() } },
+                LinearLayout.LayoutParams(0, dp(43), 1f).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
+        }
+        row.addView(key("⌫", 18f, true) { deleteOne() },
+            LinearLayout.LayoutParams(dp(43), dp(43)).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
+        root.addView(row)
+    }
+
+    private fun addBottomRow(root: LinearLayout, inputClass: Int) {
+        val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
+        row.addView(key(if (symbols) "ABC" else "?123", 13f, true) {
+            symbols = !symbols; emojiMode = false; refreshKeyboard()
+        }, LinearLayout.LayoutParams(dp(56), dp(45)).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
+        row.addView(key(",", 18f) { commit(",") },
+            LinearLayout.LayoutParams(dp(38), dp(45)).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
+        val space = key("English  ⌄", 12f) { commit(" ") }
+        space.setOnTouchListener { v, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> { spaceDownX = event.x; spaceDownY = event.y; true }
+                MotionEvent.ACTION_UP -> {
+                    if (abs(event.x - spaceDownX) > dp(35) || abs(event.y - spaceDownY) > dp(30)) {
+                        showInputMethodPicker()
+                    } else commit(" ")
+                    v.performClick(); true
+                }
+                else -> true
+            }
+        }
+        row.addView(space, LinearLayout.LayoutParams(0, dp(45), 1f).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
+        row.addView(key(".", 18f) { commit(".") },
+            LinearLayout.LayoutParams(dp(38), dp(45)).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
+        row.addView(key(actionLabel(), 17f, true) { performEnter() },
+            LinearLayout.LayoutParams(dp(56), dp(45)).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
+        root.addView(row)
+    }
+
+    private fun actionLabel(): String = when (currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION)) {
+        EditorInfo.IME_ACTION_GO -> "Go"
+        EditorInfo.IME_ACTION_SEARCH -> "⌕"
+        EditorInfo.IME_ACTION_SEND -> "➤"
+        EditorInfo.IME_ACTION_NEXT -> "Next"
+        EditorInfo.IME_ACTION_DONE -> "Done"
+        else -> "↵"
+    }
+
+    private fun addEmojiPanel(root: LinearLayout) {
+        val emojis = listOf("😀","😂","🥹","😍","🥰","😊","😭","😎","🤔","🙏","❤️","💕","🔥","✨","👍","👏","🎉","💯","🌸","☀️","🌙","🤝","😴","😅")
+        emojis.chunked(8).forEach { group ->
+            val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
+            group.forEach { emoji ->
+                row.addView(key(emoji, 23f) { commit(emoji); emojiMode = false; refreshKeyboard() },
+                    LinearLayout.LayoutParams(0, dp(47), 1f).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
+            }
+            root.addView(row)
+        }
+        root.addView(key("ABC  •  Back to keyboard", 13f, true) { emojiMode = false; refreshKeyboard() },
+            LinearLayout.LayoutParams(-1, dp(40)))
+    }
+
+    private fun key(label: String, size: Float, special: Boolean = false, action: () -> Unit) = TextView(this).apply {
+        text = label; textSize = size; gravity = Gravity.CENTER; setTextColor(Color.rgb(32, 37, 48))
+        typeface = if (special) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        background = GradientDrawable().apply {
+            setColor(if (special) Color.rgb(190, 199, 213) else Color.rgb(250, 251, 253))
+            cornerRadius = dp(7).toFloat()
+        }
+        isHapticFeedbackEnabled = true
+        setOnClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); action() }
+    }
+
+    private fun refreshKeyboard() { setInputView(buildKeyboard()) }
     private fun commit(value: String) { currentInputConnection?.commitText(value, 1) }
+    private fun deleteOne() {
+        val connection = currentInputConnection ?: return
+        val selected = connection.getSelectedText(0)
+        if (!selected.isNullOrEmpty()) connection.commitText("", 1) else connection.deleteSurroundingText(1, 0)
+    }
+
+    private fun pasteClipboard() {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val clip = clipboard.primaryClip
+        if (clip != null && clip.itemCount > 0) {
+            val text = clip.getItemAt(0).coerceToText(this)
+            if (text != null) currentInputConnection?.commitText(text, 1)
+        } else Toast.makeText(this, "Clipboard is empty", Toast.LENGTH_SHORT).show()
+    }
+
     private fun performEnter() {
         val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
-        if (action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED) currentInputConnection?.performEditorAction(action)
-        else commit("\n")
+        if (action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED) {
+            currentInputConnection?.performEditorAction(action)
+        } else commit("\n")
     }
-    private fun showEmojiKeys(root: LinearLayout) {
-        android.widget.Toast.makeText(this, "Emoji panel is planned for the next feature stage.", android.widget.Toast.LENGTH_SHORT).show()
-    }
-    private fun showClipboardInfo() {
-        android.widget.Toast.makeText(this, "Clipboard history is not enabled in this foundation build.", android.widget.Toast.LENGTH_SHORT).show()
+
+    private fun showTranslateInfo() {
+        Toast.makeText(this, "Translation will be added in the language and AI stages.", Toast.LENGTH_SHORT).show()
     }
     private fun showAiInfo() {
-        android.widget.Toast.makeText(this, "AI features will be added after the offline keyboard foundation.", android.widget.Toast.LENGTH_SHORT).show()
-    }
-    private fun showCapsInfo() {
-        android.widget.Toast.makeText(this, "Use your device's Shift key in the next typing-engine update.", android.widget.Toast.LENGTH_SHORT).show()
-    }
-    private fun showLanguageKeys(root: LinearLayout) {
-        android.widget.Toast.makeText(this, "Language packs are being added in the next development stage.", android.widget.Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "AI Writing Studio is planned for a later stage. No text is sent online.", Toast.LENGTH_SHORT).show()
     }
 }
