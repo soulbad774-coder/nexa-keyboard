@@ -112,8 +112,8 @@ object LocalLearning {
         ).map { it.trim() }.filter { it.isNotEmpty() }
         val p = prefix.lowercase(Locale.ROOT)
         val previous = previousWord.lowercase(Locale.ROOT).trim()
-        val contextWords = (learnedNextWords(context, previous, limit) + common[previous].orEmpty()).distinct()
         val learnedEnabled = context.getSharedPreferences("nexa_settings", Context.MODE_PRIVATE).getBoolean("local_learning_enabled", false)
+        val contextWords = ((if (learnedEnabled) learnedNextWords(context, previous, limit) else emptyList()) + common[previous].orEmpty()).distinct()
         val learned = if (learnedEnabled) topWords(context, 80) else emptyList()
         val candidates = if (p.isNotEmpty()) {
             PersonalDictionary.all(context) + learned + dictionary
