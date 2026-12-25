@@ -1,0 +1,73 @@
+package com.nexa.keyboard
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+object TranslationClient {
+    data class Result(val text: String? = null, val error: String? = null)
+
+    fun translate(context: Context, source: String, sourceLanguage: String): Result {
+        val prefs = context.getSharedPreferences("nexa_settings", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("online_translation_consent", false)) {
+            return Result(error = "Online translation is off. Enable it in NEXA settings first.")
+        }
+        val key = SecretStore.read(context)?.takeIf { it.isNotBlank() }
+            ?: return Result(error = "Add an API key in NEXA settings first.")
+        val provider = prefs.getString("ai_provider", "Gemini") ?: "Gemini"
+        val model = prefs.getString("ai_model", if (provider == "Gemini") "gemini-2.0-flash" else "gpt-4o-mini")
+            ?: "gemini-2.0-flash"
+        val endpoint = prefs.getString("ai_endpoint", "")?.trim().orEmpty()
+        if (endpoint.isBlank()) return Result(error = "Add the provider endpoint in NEXA settings.")
+        val lang = if (sourceLanguage == "Kashmiri") "Kashmiri" else "English"
+        val prompt = "Translate the following $lang text into natural everyday Indian Hinglish. " +
+            "Return ONLY the Hinglish translation in Roman script. Do not include the source text, " +
+            "English explanation, Urdu script, Kashmiri script, labels, quotes, or notes. " +
+            "Preserve names, numbers, emojis, and the speaker's casual tone. Text: " + source
+        return try {
+            val isGemini = provider == "Gemini"
+            val urlText = if (isGemini) {
+                val base = endpoint.replace("{model}", model)
+                (if (base.contains("?")) "$base&key=" else "$base?key=") + URLEncoder.encode(key, "UTF-8")
+            } else endpoint
+            val connection = (URL(urlText).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 15000
+                readTimeout = 30000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                if (!isGemini) setRequestProperty("Authorization", "Bearer $key")
+            }
+            val body = if (isGemini) {
+                JSONObject().put("contents", JSONArray().put(
+                    JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))
+                )).toString()
+            } else {
+                JSONObject().put("model", model)
+                    .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
+                    .put("temperature", 0.2).toString()
+            }
+            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val response = stream.bufferedReader().use { it.readText() }
+            connection.disconnect()
+            if (status !in 200..299) return Result(error = "Provider error ($status). Check endpoint, model and API key.")
+            val json = JSONObject(response)
+            val output = if (isGemini) {
+                json.getJSONArray("candidates").getJSONObject(0)
+                    .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text")
+            } else {
+                json.getJSONArray("choices").getJSONObject(0)
+                    .getJSONObject("message").getString("content")
+            }.trim().trim('"', '\u0060')
+            if (output.isBlank()) Result(error = "The provider returned an empty translation.")
+            else Result(text = output)
+        } catch (e: Exception) {
+            Result(error = "Translation failed: check internet, endpoint and provider settings.")
+        }
+    }
+}
