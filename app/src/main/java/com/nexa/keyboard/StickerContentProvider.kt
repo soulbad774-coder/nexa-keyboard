@@ -12,6 +12,7 @@ import android.graphics.Shader
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import java.io.FileOutputStream
+import java.io.File
 import java.util.concurrent.Executors
 
 /** Tiny generated PNG sticker provider. Each request is rendered locally, with no downloaded assets. */
@@ -26,6 +27,13 @@ class StickerContentProvider : ContentProvider() {
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         require(mode == "r") { "Read-only sticker content" }
         val (read, write) = ParcelFileDescriptor.createPipe()
+        val screenshotName = uri.getQueryParameter("file")
+        if (!screenshotName.isNullOrBlank()) {
+            val folder = File(context!!.filesDir, "clipboard_images").canonicalFile
+            val file = File(folder, screenshotName).canonicalFile
+            require(file.parentFile == folder && file.isFile) { "Unknown screenshot" }
+            return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+        }
         val sticker = uri.lastPathSegment?.take(32)?.ifBlank { "💖" } ?: "💖"
         io.execute {
             ParcelFileDescriptor.AutoCloseOutputStream(write).use { stream ->
