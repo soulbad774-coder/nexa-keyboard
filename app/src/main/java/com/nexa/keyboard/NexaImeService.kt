@@ -60,6 +60,7 @@ class NexaImeService : InputMethodService() {
     private val renderedKeyHeight get() = ((currentHeight - 100) / if (prefs.getBoolean("number_row", false)) 5 else 4).coerceIn(28, 90)
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
+    private val backspaceLongPress = Runnable { backspaceRepeating = true; deleteOne(); main.post(repeatDelete) }
     private val prefs by lazy { getSharedPreferences("nexa_settings", Context.MODE_PRIVATE) }
     private val clipboardManager by lazy { getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager }
     private val clipboardListener = ClipboardManager.OnPrimaryClipChangedListener { captureClipboard() }
@@ -272,8 +273,20 @@ class NexaImeService : InputMethodService() {
     private fun backspaceKey(): TextView = key("⌫", 18f, true) { deleteOne() }.apply {
         setOnTouchListener { v, event ->
             when (event.action) {
-                MotionEvent.ACTION_DOWN -> { backspaceRepeating = false; main.removeCallbacks(repeatDelete); main.postDelayed({ backspaceRepeating = true; deleteOne(); main.post(repeatDelete) }, 380); true }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { main.removeCallbacks(repeatDelete); if (!backspaceRepeating) deleteOne(); backspaceRepeating = false; true }
+                MotionEvent.ACTION_DOWN -> {
+                    main.removeCallbacks(backspaceLongPress)
+                    main.removeCallbacks(repeatDelete)
+                    backspaceRepeating = false
+                    main.postDelayed(backspaceLongPress, 380)
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    main.removeCallbacks(backspaceLongPress)
+                    main.removeCallbacks(repeatDelete)
+                    if (!backspaceRepeating) deleteOne()
+                    backspaceRepeating = false
+                    true
+                }
                 else -> true
             }
         }
