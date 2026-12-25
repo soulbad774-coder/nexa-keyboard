@@ -44,7 +44,10 @@ class NexaImeService : InputMethodService() {
     private var emojiCategory = "Smileys"
     private var emojiQuery = ""
     private var clipboardMode = false
-    private var panelMode = "keyboard"\n    private var toolbarBreakState = true
+    private var panelMode = "keyboard"
+    private enum class InputTarget { EXTERNAL_HOST, EMOJI_SEARCH, AI_PROMPT }
+    private var targetInput = InputTarget.EXTERNAL_HOST
+    private var emojiSearchView: EditText? = null\n    private var toolbarBreakState = true
     private var aiInputDraft = ""
     private var aiResultDraft = ""
     private var aiSourceView: EditText? = null
@@ -92,6 +95,8 @@ class NexaImeService : InputMethodService() {
         aiInputDraft = ""
         aiResultDraft = ""
         panelMode = "keyboard"
+        targetInput = InputTarget.EXTERNAL_HOST
+        emojiSearchView = null
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
@@ -550,7 +555,12 @@ class NexaImeService : InputMethodService() {
             setText(emojiQuery)
             setBackgroundColor(if (darkTheme) Color.rgb(55, 60, 72) else Color.WHITE)
             setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY)
+            showSoftInputOnFocus = false
+            isFocusableInTouchMode = true
+            setOnFocusChangeListener { _, focused -> if (focused) targetInput = InputTarget.EMOJI_SEARCH }
         }
+        emojiSearchView = search
+        targetInput = InputTarget.EMOJI_SEARCH
         root.addView(search, LinearLayout.LayoutParams(-1, dp(38)).apply { setMargins(dp(3), dp(2), dp(3), dp(3)) })
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         groups.keys.forEach { category ->
@@ -582,8 +592,12 @@ class NexaImeService : InputMethodService() {
             }
             override fun afterTextChanged(s: Editable?) {}
         })
-        root.addView(key("ABC  •  Back to keyboard", 13f, true) { emojiMode = false; emojiQuery = ""; refreshKeyboard() },
-            LinearLayout.LayoutParams(-1, dp(36)))
+        root.addView(key("ABC  •  Back to keyboard", 13f, true) {
+            emojiMode = false; emojiQuery = ""; targetInput = InputTarget.EXTERNAL_HOST; emojiSearchView = null; refreshKeyboard()
+        }, LinearLayout.LayoutParams(-1, dp(28)))
+        addRows(root, listOf("qwertyuiop", "asdfghjkl"))
+        addLetterRow(root, "zxcvbnm")
+        addBottomRow(root)
     }
 
     private fun rememberEmoji(emoji: String) {
@@ -678,6 +692,18 @@ class NexaImeService : InputMethodService() {
         main.removeCallbacks(backspaceLongPress)
         main.removeCallbacks(repeatDelete)
         backspaceRepeating = false
+        if (targetInput == InputTarget.EMOJI_SEARCH) {
+            val field = emojiSearchView ?: return
+            val start = field.selectionStart.coerceIn(0, field.text.length)
+            val end = field.selectionEnd.coerceIn(0, field.text.length)
+            val from = minOf(start, end)
+            field.text.replace(from, maxOf(start, end), value)
+            field.setSelection((from + value.length).coerceAtMost(field.text.length))
+            emojiQuery = field.text.toString()
+            val groups = listOf("😀","😃","😄","😁","😆","😅","😂","🤣","🥹","😊","😇","🙂","🙃","😉","😍","🥰","😘","😭","😢","😡","🤔","😎","🙏","👍","👎","👏","🔥","✨","🎉","❤️","🐶","🐱","🦊","🐼","🍕","🍔","☕","✈️","🚗","🌙","⭐","☀️")
+            (inputView as? LinearLayout)?.let { renderEmojiGrid(it, groups, emojiQuery) }
+            return
+        }
         if (panelMode == "ai") {
             val field = aiSourceView ?: return
             val start = field.selectionStart.coerceIn(0, field.text.length)
@@ -715,6 +741,18 @@ class NexaImeService : InputMethodService() {
         main.post { updateSuggestions() }
     }
     private fun deleteOne() {
+        if (targetInput == InputTarget.EMOJI_SEARCH) {
+            val field = emojiSearchView ?: return
+            val start = field.selectionStart.coerceIn(0, field.text.length)
+            val end = field.selectionEnd.coerceIn(0, field.text.length)
+            if (start != end) field.text.delete(minOf(start,end), maxOf(start,end))
+            else if (start > 0) field.text.delete(start - 1, start)
+            field.setSelection((minOf(start,end) - if (start == end && start > 0) 1 else 0).coerceAtLeast(0))
+            emojiQuery = field.text.toString()
+            val groups = listOf("😀","😃","😄","😁","😆","😅","😂","🤣","🥹","😊","😇","🙂","🙃","😉","😍","🥰","😘","😭","😢","😡","🤔","😎","🙏","👍","👎","👏","🔥","✨","🎉","❤️","🐶","🐱","🦊","🐼","🍕","🍔","☕","✈️","🚗","🌙","⭐","☀️")
+            (inputView as? LinearLayout)?.let { renderEmojiGrid(it, groups, emojiQuery) }
+            return
+        }
         if (panelMode == "ai") {
             val field = aiSourceView ?: return
             val start = field.selectionStart.coerceIn(0, field.text.length)
@@ -1024,6 +1062,7 @@ class NexaImeService : InputMethodService() {
             })
         }
         aiSourceView = source
+        targetInput = InputTarget.AI_PROMPT
         source.requestFocus()
         val result = TextView(this).apply { text = aiResultDraft; textSize = 13f; setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY); setPadding(dp(4),dp(5),dp(4),dp(5)) }
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -1043,7 +1082,7 @@ class NexaImeService : InputMethodService() {
             } }
         }
         body.addView(task); body.addView(source,LinearLayout.LayoutParams(-1,0,1f)); body.addView(row); body.addView(result,LinearLayout.LayoutParams(-1,0,1f))
-        panelButton(body,"Back to keyboard") { panelMode="keyboard"; refreshKeyboard() }
+        panelButton(body,"Back to keyboard") { panelMode="keyboard"; targetInput = InputTarget.EXTERNAL_HOST; aiSourceView = null; refreshKeyboard() }
         root.addView(body,LinearLayout.LayoutParams(-1,0,1f))
         addRows(root, listOf("qwertyuiop", "asdfghjkl"))
         addLetterRow(root, "zxcvbnm")
