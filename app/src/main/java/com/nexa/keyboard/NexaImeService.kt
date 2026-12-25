@@ -227,7 +227,7 @@ class NexaImeService : InputMethodService() {
 
         val center = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
         val before = currentInputConnection?.getTextBeforeCursor(100, 0)?.toString().orEmpty()
-        val hasText = before.isNotBlank()
+        val hasText = before.isNotBlank() && !before.endsWith("\n")
         if (hasText && !privateField) {
             suggestionViews.clear()
             repeat(3) { index ->
@@ -865,7 +865,20 @@ class NexaImeService : InputMethodService() {
     }
     private fun addInlineHubPanel(root: LinearLayout) {
         addPanelHeader(root, "NEXA tools")
-        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val grid = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setOnDragListener { _, event ->
+                if (event.action == android.view.DragEvent.ACTION_DRAG_STARTED) event.clipDescription?.hasMimeType("text/plain") == true
+                else if (event.action == android.view.DragEvent.ACTION_DROP) {
+                    val id = event.clipData.getItemAt(0).text?.toString().orEmpty()
+                    val current = pinnedTools()
+                    current.remove(id)
+                    savePinnedTools(current)
+                    refreshKeyboard()
+                    true
+                } else true
+            }
+        }
         val items = listOf(
             listOf("☺  Emoji" to "emoji", "▤  Clipboard" to "clipboard"),
             listOf("文  Translate" to "translate", "AI  Assistant" to "ai"),
