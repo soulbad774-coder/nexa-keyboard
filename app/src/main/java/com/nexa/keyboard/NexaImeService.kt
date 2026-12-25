@@ -21,6 +21,11 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.text.Editable
 import android.text.TextWatcher
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.RelativeSizeSpan
+import android.text.style.SuperscriptSpan
+import android.text.style.ForegroundColorSpan
 import android.widget.LinearLayout
 import android.widget.ImageView
 import android.widget.TextView
@@ -591,9 +596,13 @@ class NexaImeService : InputMethodService() {
             "⌫" -> "Backspace"; "⇧" -> "Shift"; "?123" -> "Symbols"; "↵" -> "Enter"; else -> label
         }
         background = GradientDrawable().apply {
-            setColor(when (theme) { "AMOLED" -> if (special) Color.rgb(35, 35, 35) else Color.BLACK; "Dark" -> if (special) Color.rgb(63, 69, 82) else Color.rgb(43, 47, 58); "Ocean" -> if (special) Color.rgb(150, 185, 202) else Color.rgb(239, 248, 252); "iOS" -> if (special) Color.rgb(183, 194, 211) else Color.rgb(250, 251, 255); else -> if (special) Color.rgb(190, 199, 213) else Color.rgb(250, 251, 253) })
-            cornerRadius = dp(7).toFloat()
+            val actionKey = label == "?123" || label == "ABC" || label in listOf("Go", "Next", "Done", "↵", "➤", "⌕")
+            setColor(if (actionKey) {
+                when (theme) { "AMOLED" -> Color.rgb(24, 104, 111); "Dark" -> Color.rgb(35, 119, 133); else -> Color.rgb(76, 137, 238) }
+            } else when (theme) { "AMOLED" -> if (special) Color.rgb(35, 35, 35) else Color.BLACK; "Dark" -> if (special) Color.rgb(63, 69, 82) else Color.rgb(43, 47, 58); "Ocean" -> if (special) Color.rgb(150, 185, 202) else Color.rgb(239, 248, 252); "iOS" -> if (special) Color.rgb(183, 194, 211) else Color.rgb(250, 251, 255); else -> if (special) Color.rgb(190, 199, 213) else Color.rgb(250, 251, 253) })
+            cornerRadius = dp(if (actionKey) 18 else 8).toFloat()
         }
+        if (label == "?123" || label == "ABC" || label in listOf("Go", "Next", "Done", "↵", "➤", "⌕")) setTextColor(Color.WHITE)
         isHapticFeedbackEnabled = true
         setOnClickListener {
             if (prefs.getBoolean("key_haptics", true)) performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
