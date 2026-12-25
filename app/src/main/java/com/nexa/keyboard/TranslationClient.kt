@@ -124,3 +124,59 @@ fun write(context: Context, instruction: String, source: String): TranslationCli
         TranslationClient.Result(error = "AI request failed. Check your internet, endpoint, API key and model.")
     }
 }
+
+/** Makes a minimal authenticated request using the values currently shown in AI setup. */
+fun testProvider(
+    context: Context,
+    provider: String,
+    modelInput: String,
+    endpointInput: String,
+    keyInput: String
+): TranslationClient.Result {
+    val model = modelInput.trim().ifBlank { if (provider == "Gemini") "gemini-2.0-flash" else "gpt-4o-mini" }
+    val endpoint = endpointInput.trim()
+    val key = keyInput.trim().ifBlank { SecretStore.read(context).orEmpty() }
+    if (key.isBlank()) return TranslationClient.Result(error = "Enter an API key first.")
+    if (endpoint.isBlank()) return TranslationClient.Result(error = "Enter the provider endpoint first.")
+    return try {
+        val isGemini = provider == "Gemini"
+        val urlText = if (isGemini) {
+            val base = endpoint.replace("{model}", model)
+            (if (base.contains("?")) "$base&key=" else "$base?key=") + URLEncoder.encode(key, "UTF-8")
+        } else endpoint
+        val connection = (URL(urlText).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 12000
+            readTimeout = 20000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            if (!isGemini) setRequestProperty("Authorization", "Bearer $key")
+        }
+        val body = if (isGemini) JSONObject().put("contents", JSONArray().put(
+            JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "Reply with exactly: NEXA_OK")))
+        )).toString() else JSONObject().put("model", model)
+            .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", "Reply with exactly: NEXA_OK")))
+            .put("max_tokens", 12).toString()
+        connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+        val status = connection.responseCode
+        val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+        val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+        connection.disconnect()
+        if (status in 200..299) TranslationClient.Result(text = "Connection successful. Provider returned a valid response.")
+        else {
+            val detail = try {
+                val json = JSONObject(response)
+                json.optJSONObject("error")?.optString("message")
+                    ?: json.optString("message").takeIf { it.isNotBlank() }
+            } catch (_: Exception) { null }
+            TranslationClient.Result(error = when (status) {
+                401, 403 -> "Authentication failed ($status). Check the API key and provider permissions."
+                404 -> "Endpoint or model not found (404). Check the URL and model name."
+                429 -> "Rate limit or quota reached (429). Check provider usage and billing."
+                else -> "Provider returned HTTP $status" + (detail?.let { ": " + it.take(220) } ?: ". Check endpoint, model and key.")
+            })
+        }
+    } catch (_: Exception) {
+        TranslationClient.Result(error = "Connection test failed. Check internet, endpoint and model.")
+    }
+}
