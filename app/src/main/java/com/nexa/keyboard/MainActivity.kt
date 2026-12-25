@@ -310,7 +310,7 @@ class MainActivity : Activity() {
 
         content.addView(section("Current feature status"))
         content.addView(TextView(this).apply {
-            text = "Working: local contextual next-word suggestions, basic English and script-mapped layouts, emoji panel, clipboard history, adjustable keyboard and key sizes, keyboard themes and encrypted API-key setup. Offline language-model downloads, full AI writing actions, voice typing, swipe typing and advanced prediction models remain in development."
+            text = "Working in source: offline basic typing, local suggestions and basic autocorrect, personal dictionary, emoji search, searchable/pinnable clipboard history with expiry, adjustable keyboard/key dimensions, one-handed left/center/right alignment, cursor controls, themes, encrypted provider key storage and AI Writing Studio actions. Still in development: bundled offline English/Kashmiri translation, downloadable language packs, standards-compliant multilingual layouts, advanced swipe prediction, voice typing and floating keyboard."
             textSize = 14f; setTextColor(0xFF687080.toInt()); setPadding(0, dp(4), 0, dp(14))
         })
         setContentView(ScrollView(this).apply { addView(content) })
