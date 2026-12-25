@@ -99,16 +99,17 @@ class MainActivity : Activity() {
         }
         content.addView(hand)
         val heightLabel = TextView(this).apply { setTextColor(0xFF596273.toInt()) }
+        val maxKeyboardHeight = ((resources.displayMetrics.heightPixels / resources.displayMetrics.density) * 0.50f).toInt().coerceAtLeast(220)
         val seek = SeekBar(this).apply {
-            max = 150
-            progress = (prefs.getInt("keyboard_height", 330) - 330).coerceIn(0, 150)
+            max = (maxKeyboardHeight - 220).coerceAtLeast(0)
+            progress = (prefs.getInt("keyboard_height", 330) - 220).coerceIn(0, max)
         }
-        fun updateLabel() { heightLabel.text = "${seek.progress + 330} dp • Drag the keyboard handle to resize quickly" }
+        fun updateLabel() { heightLabel.text = "${seek.progress + 220} dp • Drag the keyboard handle to resize quickly" }
         updateLabel()
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
                 updateLabel()
-                if (fromUser) prefs.edit().putInt("keyboard_height", p + 330).apply()
+                if (fromUser) prefs.edit().putInt("keyboard_height", p + 220).apply()
             }
             override fun onStartTrackingTouch(s: SeekBar?) {}
             override fun onStopTrackingTouch(s: SeekBar?) {}
