@@ -406,8 +406,10 @@ class NexaImeService : InputMethodService() {
         val before = currentInputConnection?.getTextBeforeCursor(100, 0)?.toString().orEmpty()
         val prefix = Regex("[A-Za-z']+$").find(before)?.value.orEmpty()
         val remainder = if (prefix.isNotEmpty()) before.dropLast(prefix.length) else before
-        val previous = Regex("[A-Za-z']+\\s+$").find(remainder)?.value?.trim().orEmpty()
-        val words = LocalLearning.suggestions(this, prefix, previous, 3)
+        val previousMatches = Regex("[A-Za-z']+").findAll(remainder).map { it.value }.toList()
+        val previous = previousMatches.lastOrNull().orEmpty()
+        val previousTwo = previousMatches.takeLast(2)
+        val words = LocalLearning.suggestions(this, prefix, previous, 3, previousTwo)
         suggestionViews.forEachIndexed { i, view ->
             view.text = words.getOrNull(i) ?: ""
             view.visibility = if (view.text.isNullOrBlank()) View.INVISIBLE else View.VISIBLE
@@ -431,9 +433,11 @@ class NexaImeService : InputMethodService() {
             val words = Regex("[A-Za-z']+").findAll(before).map { it.value }.toList()
             val word = words.lastOrNull()
             val previous = words.getOrNull(words.lastIndex - 1)
+            val contextPair = words.takeLast(2)
             if (word != null) {
                 LocalLearning.record(this, word, currentInputEditorInfo)
                 if (previous != null) LocalLearning.recordNextWord(this, previous, word, currentInputEditorInfo)
+                if (contextPair.size == 2) LocalLearning.recordNextPair(this, contextPair, word, currentInputEditorInfo)
             }
         }
         currentInputConnection?.commitText(value, 1)
