@@ -284,6 +284,15 @@ class NexaImeService : InputMethodService() {
             }, LinearLayout.LayoutParams(0, dp(30), 1f).apply { setMargins(dp(1), 0, dp(1), 0) })
         }
         root.addView(tabs)
+        val recent = prefs.getString("recent_emojis", "").orEmpty().split("¦").filter { it.isNotBlank() }.take(8)
+        if (recent.isNotEmpty() && emojiQuery.isBlank()) {
+            val recentRow = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
+            recent.forEach { emoji ->
+                recentRow.addView(key(emoji, 21f) { rememberEmoji(emoji); commit(emoji); emojiMode = false; refreshKeyboard() },
+                    LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
+            }
+            root.addView(recentRow)
+        }
         val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; tag = "emoji_grid" }
         root.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
         renderEmojiGrid(root, groups[emojiCategory].orEmpty(), emojiQuery)
@@ -298,6 +307,12 @@ class NexaImeService : InputMethodService() {
         })
         root.addView(key("ABC  •  Back to keyboard", 13f, true) { emojiMode = false; emojiQuery = ""; refreshKeyboard() },
             LinearLayout.LayoutParams(-1, dp(36)))
+    }
+
+    private fun rememberEmoji(emoji: String) {
+        val old = prefs.getString("recent_emojis", "").orEmpty().split("¦").filter { it.isNotBlank() }
+        val updated = (listOf(emoji) + old.filterNot { it == emoji }).take(8)
+        prefs.edit().putString("recent_emojis", updated.joinToString("¦")).apply()
     }
 
     private fun renderEmojiGrid(root: LinearLayout, source: List<String>, query: String) {
@@ -322,7 +337,7 @@ class NexaImeService : InputMethodService() {
         matches.chunked(8).take(5).forEach { group ->
             val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
             group.forEach { emoji ->
-                row.addView(key(emoji, 22f) { commit(emoji); emojiMode = false; refreshKeyboard() },
+                row.addView(key(emoji, 22f) { rememberEmoji(emoji); commit(emoji); emojiMode = false; refreshKeyboard() },
                     LinearLayout.LayoutParams(0, dp(42), 1f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
             }
             grid.addView(row)
