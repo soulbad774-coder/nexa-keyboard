@@ -69,6 +69,11 @@ class NexaImeService : InputMethodService() {
         setInputView(buildKeyboard())
     }
 
+    override fun onFinishInputView(finishingInput: Boolean) {
+        clipboardManager.removePrimaryClipChangedListener(clipboardListener)
+        super.onFinishInputView(finishingInput)
+    }
+
     override fun onCreateInputView(): View = buildKeyboard()
 
     private fun buildKeyboard(): View {
