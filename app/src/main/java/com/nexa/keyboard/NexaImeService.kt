@@ -47,7 +47,8 @@ class NexaImeService : InputMethodService() {
     private var panelMode = "keyboard"
     private enum class InputTarget { EXTERNAL_HOST, EMOJI_SEARCH, AI_PROMPT }
     private var targetInput = InputTarget.EXTERNAL_HOST
-    private var emojiSearchView: EditText? = null\n    private var toolbarBreakState = true
+    private var emojiSearchView: EditText? = null
+    private var toolbarBreakState = true
     private var aiInputDraft = ""
     private var aiResultDraft = ""
     private var aiSourceView: EditText? = null
