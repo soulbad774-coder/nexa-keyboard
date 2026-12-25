@@ -148,10 +148,10 @@ class NexaImeService : InputMethodService() {
             row.addView(key(value, 18f) {
                 commit(value)
                 if (shifted) { shifted = false; refreshKeyboard() }
-            }, LinearLayout.LayoutParams(0, dp(43), 1f).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
+            }, LinearLayout.LayoutParams(0, dp(38), 1f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
         }
         row.addView(key("⌫", 18f, true) { deleteOne() },
-            LinearLayout.LayoutParams(dp(43), dp(38)).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
+            LinearLayout.LayoutParams(dp(43), dp(38)).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
         root.addView(row)
     }
 
@@ -159,10 +159,10 @@ class NexaImeService : InputMethodService() {
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
         row.addView(key(if (symbols) "ABC" else "?123", 13f, true) {
             symbols = !symbols; emojiMode = false; refreshKeyboard()
-        }, LinearLayout.LayoutParams(dp(56), dp(42)).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
+        }, LinearLayout.LayoutParams(dp(56), dp(42)).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
         row.addView(key(",", 18f) { commit(",") },
-            LinearLayout.LayoutParams(dp(38), dp(45)).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
-        val space = key("English  ⌄", 12f) {}
+            LinearLayout.LayoutParams(dp(38), dp(42)).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
+        val space = key("Space", 12f) {}
         space.setOnTouchListener { v, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> { spaceDownX = event.x; spaceDownY = event.y; true }
@@ -176,7 +176,7 @@ class NexaImeService : InputMethodService() {
                 else -> true
             }
         }
-        row.addView(space, LinearLayout.LayoutParams(0, dp(45), 1f).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
+        row.addView(space, LinearLayout.LayoutParams(0, dp(42), 1f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
         row.addView(key(".", 18f) { commit(".") },
             LinearLayout.LayoutParams(dp(38), dp(45)).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
         row.addView(key(actionLabel(), 15f, true) { performEnter() },
