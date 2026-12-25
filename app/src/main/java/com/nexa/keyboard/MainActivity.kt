@@ -162,6 +162,12 @@ class MainActivity : Activity() {
             isChecked = prefs.getBoolean("number_row", false)
             setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("number_row", checked).apply() }
         })
+        content.addView(Switch(this).apply {
+            text = "Show cursor movement and text selection row"
+            setTextColor(0xFF343946.toInt())
+            isChecked = prefs.getBoolean("cursor_controls", true)
+            setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("cursor_controls", checked).apply() }
+        })
 
         content.addView(section("AI Assistant & API key"))
         content.addView(action("Open AI setup / paste API key") { showAiSetupDialog() })
