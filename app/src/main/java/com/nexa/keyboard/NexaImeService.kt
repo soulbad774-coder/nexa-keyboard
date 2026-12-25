@@ -266,6 +266,7 @@ class NexaImeService : InputMethodService() {
             }
         }
         addBottomRow(root)
+        installNearestKeyFallback(root)
         return root
     }
 
@@ -601,6 +602,44 @@ class NexaImeService : InputMethodService() {
         row.addView(key("▶", 16f, true) { moveCursor(1, false) },
             LinearLayout.LayoutParams(0, dp(27), 1f).apply { setMargins(dp(2), dp(1), dp(2), dp(1)) })
         root.addView(row)
+    }
+
+    private fun installNearestKeyFallback(container: LinearLayout) {
+        val pending = mutableMapOf<Int, View>()
+        fun nearest(x: Float, y: Float): View? {
+            val rootLocation = IntArray(2)
+            container.getLocationOnScreen(rootLocation)
+            val screenX = rootLocation[0] + x
+            val screenY = rootLocation[1] + y
+            val candidates = mutableListOf<View>()
+            fun collect(view: View) {
+                if (view is TextView && view.isClickable && view.visibility == View.VISIBLE && view.width > 0 && view.height > 0) candidates.add(view)
+                if (view is android.view.ViewGroup) for (i in 0 until view.childCount) collect(view.getChildAt(i))
+            }
+            collect(container)
+            return candidates.minByOrNull { view ->
+                val loc = IntArray(2); view.getLocationOnScreen(loc)
+                val dx = loc[0] + view.width / 2f - screenX
+                val dy = loc[1] + view.height / 2f - screenY
+                dx * dx + dy * dy
+            }
+        }
+        container.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                    val index = event.actionIndex
+                    val target = nearest(event.getX(index), event.getY(index))
+                    if (target == null) false else { pending[event.getPointerId(index)] = target; true }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                    val index = event.actionIndex
+                    pending.remove(event.getPointerId(index))?.performClick()
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> { pending.clear(); true }
+                else -> pending.isNotEmpty()
+            }
+        }
     }
 
     private fun addBottomRow(root: LinearLayout) {
