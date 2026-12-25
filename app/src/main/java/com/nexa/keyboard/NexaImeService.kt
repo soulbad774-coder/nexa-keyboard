@@ -210,7 +210,9 @@ class NexaImeService : InputMethodService() {
             setBackgroundColor(palette.background)
             val width = (resources.displayMetrics.widthPixels * (prefs.getInt("keyboard_width_percent", 100).coerceIn(70, 100) / 100f)).toInt()
             val alignment = when (prefs.getString("one_handed_mode", "Center")) { "Left" -> Gravity.LEFT or Gravity.CENTER_VERTICAL; "Right" -> Gravity.RIGHT or Gravity.CENTER_VERTICAL; else -> Gravity.CENTER }
-            layoutParams = FrameLayout.LayoutParams(width, dp(if (panelMode == "ai" || panelMode == "translate" || emojiMode) maxOf(currentHeight, if (panelMode == "translate") 580 else 500) else currentHeight), alignment)
+            val desiredHeight = if (panelMode == "ai" || panelMode == "translate" || emojiMode)
+                maxOf(currentHeight, if (panelMode == "translate") 580 else 500) else currentHeight
+            layoutParams = FrameLayout.LayoutParams(width, dp(desiredHeight.coerceAtMost(maxKeyboardHeight())), alignment)
         }
         applyThemeEffect(root)
         if (theme == "Gallery") {
