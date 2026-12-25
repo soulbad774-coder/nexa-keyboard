@@ -528,7 +528,7 @@ class NexaImeService : InputMethodService() {
                 MotionEvent.ACTION_DOWN -> {
                     longPressTriggered = false
                     main.removeCallbacks(alternatePress)
-                    main.postDelayed(alternatePress, 240)
+                    main.postDelayed(alternatePress, prefs.getInt("symbol_long_press_ms", 240).coerceIn(10, 400).toLong())
                     swipePath.clear(); swipePath.append(letter.lowercaseChar())
                     swipeStartX = event.rawX; swipeStartY = event.rawY
                     swipeMoved = false; swipeLastLetter = letter.lowercaseChar(); true
@@ -992,6 +992,9 @@ class NexaImeService : InputMethodService() {
             }, null
         )
         if (label == "?123" || label == "ABC" || label in listOf("Go", "Next", "Done", "↵", "➤", "⌕")) setTextColor(Color.WHITE)
+        isClickable = true
+        isFocusable = false
+        isLongClickable = false
         isHapticFeedbackEnabled = true
         isSoundEffectsEnabled = prefs.getBoolean("key_sounds", false)
         setOnClickListener {
@@ -1608,6 +1611,33 @@ class NexaImeService : InputMethodService() {
             val next = choices[(choices.indexOf(current).coerceAtLeast(0)+1)%choices.size]
             prefs.edit().putString("typing_layout",next).apply(); refreshKeyboard()
         }
+        val longPressLabel = TextView(this).apply {
+            text = "Long press for symbols: ${prefs.getInt("symbol_long_press_ms", 240).coerceIn(10, 400)} ms"
+            setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY)
+            textSize = 13f
+        }
+        body.addView(longPressLabel)
+        val longPress = android.widget.SeekBar(this).apply {
+            max = 390
+            progress = prefs.getInt("symbol_long_press_ms", 240).coerceIn(10, 400) - 10
+        }
+        longPress.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seek: android.widget.SeekBar?, value: Int, fromUser: Boolean) {
+                if (fromUser) {
+                    val ms = value + 10
+                    prefs.edit().putInt("symbol_long_press_ms", ms).apply()
+                    longPressLabel.text = "Long press for symbols: ${ms} ms"
+                }
+            }
+            override fun onStartTrackingTouch(seek: android.widget.SeekBar?) {}
+            override fun onStopTrackingTouch(seek: android.widget.SeekBar?) {}
+        })
+        body.addView(longPress, LinearLayout.LayoutParams(-1, dp(38)))
+        body.addView(TextView(this).apply {
+            text = "10 ms (fast)  •  240 ms (default)  •  400 ms (slow)"
+            textSize = 10f
+            setTextColor(if (darkTheme) Color.LTGRAY else Color.DKGRAY)
+        })
         action("Theme: " + theme + "  (tap to cycle)") {
             val choices = KeyboardThemeCatalog.names; val next = choices[(choices.indexOf(theme).coerceAtLeast(0)+1)%choices.size]
             prefs.edit().putString("keyboard_theme",next).apply(); refreshKeyboard()
