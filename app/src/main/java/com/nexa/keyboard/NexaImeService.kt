@@ -155,7 +155,7 @@ class NexaImeService : InputMethodService() {
         swipeKeyViews.clear()
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(4), dp(2), dp(4), dp(5))
+            setPadding(dp(7), dp(2), dp(7), dp(5))
             setBackgroundColor(when (theme) { "AMOLED" -> Color.BLACK; "Dark" -> Color.rgb(28, 31, 39); "Ocean" -> Color.rgb(205, 225, 235); "iOS" -> Color.rgb(218, 222, 232); else -> Color.rgb(218, 222, 230) })
             val width = (resources.displayMetrics.widthPixels * (prefs.getInt("keyboard_width_percent", 100).coerceIn(70, 100) / 100f)).toInt()
             val alignment = when (prefs.getString("one_handed_mode", "Center")) { "Left" -> Gravity.LEFT or Gravity.CENTER_VERTICAL; "Right" -> Gravity.RIGHT or Gravity.CENTER_VERTICAL; else -> Gravity.CENTER }
@@ -881,6 +881,7 @@ class NexaImeService : InputMethodService() {
                     }
                     refreshKeyboard()
                 }
+                button.setOnLongClickListener { startToolDrag(button, target); true }
                 row.addView(button, LinearLayout.LayoutParams(0, dp(52), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
             }
             grid.addView(row)
@@ -988,6 +989,9 @@ class NexaImeService : InputMethodService() {
         body.addView(task); body.addView(source,LinearLayout.LayoutParams(-1,0,1f)); body.addView(row); body.addView(result,LinearLayout.LayoutParams(-1,0,1f))
         panelButton(body,"Back to keyboard") { panelMode="keyboard"; refreshKeyboard() }
         root.addView(body,LinearLayout.LayoutParams(-1,0,1f))
+        addRows(root, listOf("qwertyuiop", "asdfghjkl"))
+        addLetterRow(root, "zxcvbnm")
+        addBottomRow(root)
     }
     private fun addInlineAiSetupPanel(root: LinearLayout) {
         addPanelHeader(root, "AI provider setup")
