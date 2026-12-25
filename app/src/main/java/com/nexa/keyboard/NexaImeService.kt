@@ -940,12 +940,36 @@ class NexaImeService : InputMethodService() {
             else -> listOf("🎀","🐻","🐰","🌷","💗","🍓")
         }
         if (category == "Import") {
-            root.addView(key("Import image from Gallery", 12f, true) {
+            root.addView(key("Import sticker images from Gallery", 12f, true) {
                 val launch = packageManager.getLaunchIntentForPackage(packageName)
                 if (launch != null) startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }, LinearLayout.LayoutParams(-1, dp(40)))
-            if (prefs.getBoolean("custom_sticker_imported", false)) {
-                root.addView(key("Send custom PNG sticker", 13f, true) { insertCustomSticker() }, LinearLayout.LayoutParams(-1, dp(42)))
+            val packFiles = File(filesDir, "sticker_packs").listFiles()
+                ?.filter { it.isFile && it.extension.equals("png", true) }.orEmpty()
+            if (packFiles.isNotEmpty()) {
+                packFiles.chunked(3).forEach { group ->
+                    val imageRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                    group.forEach { file ->
+                        val image = ImageView(this).apply {
+                            contentDescription = "Send sticker ${file.nameWithoutExtension}"
+                            scaleType = ImageView.ScaleType.FIT_CENTER
+                            setPadding(dp(5), dp(5), dp(5), dp(5))
+                            setImageBitmap(BitmapFactory.decodeFile(file.absolutePath))
+                            isClickable = true
+                            setOnClickListener { insertStickerFile(file) }
+                        }
+                        imageRow.addView(image, LinearLayout.LayoutParams(0, dp(62), 1f).apply {
+                            setMargins(dp(3), dp(2), dp(3), dp(2))
+                        })
+                    }
+                    root.addView(imageRow)
+                }
+            } else {
+                root.addView(TextView(this).apply {
+                    text = "No imported sticker images yet."
+                    textSize = 11f
+                    setTextColor(if (darkTheme) Color.LTGRAY else Color.DKGRAY)
+                })
             }
         }
         stickers.chunked(3).forEach { group ->
@@ -986,17 +1010,22 @@ class NexaImeService : InputMethodService() {
         root.addView(TextView(this).apply { text = "Preview: " + UnicodeFontMapper.convert("Nexa Keyboard Love", current); textSize = 14f; setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY) })
     }
 
-    private fun insertCustomSticker() {
+    private fun insertStickerFile(file: File) {
+        if (!file.isFile || file.parentFile?.canonicalFile != File(filesDir, "sticker_packs").canonicalFile) return
         if (Build.VERSION.SDK_INT >= 25) {
             try {
-                val uri = Uri.parse("content://com.nexa.keyboard.stickers/sticker/custom?file=custom.png")
+                val uri = Uri.parse("content://com.nexa.keyboard.stickers/sticker/custom?file=" + Uri.encode(file.name))
                 val pkg = currentInputEditorInfo?.packageName
                 if (!pkg.isNullOrBlank()) grantUriPermission(pkg, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                val info = InputContentInfo(uri, ClipDescription("NEXA custom sticker", arrayOf("image/png")), null)
+                val info = InputContentInfo(uri, ClipDescription("NEXA sticker", arrayOf("image/png")), null)
                 if (currentInputConnection?.commitContent(info, InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null) == true) return
             } catch (_: Exception) { }
         }
         Toast.makeText(this, "This app does not accept image stickers in this field.", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun insertCustomSticker() {
+        insertStickerFile(File(filesDir, "sticker_packs/custom.png"))
     }
 
     private fun insertScreenshot(path: String) {
