@@ -534,7 +534,7 @@ class NexaImeService : InputMethodService() {
                     swipeMoved = false; swipeLastLetter = letter.lowercaseChar(); true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    if (abs(event.rawX - swipeStartX) + abs(event.rawY - swipeStartY) > dp(18)) {
+                    if (abs(event.rawX - swipeStartX) + abs(event.rawY - swipeStartY) > dp(12)) {
                         swipeMoved = true
                         main.removeCallbacks(alternatePress)
                     }
