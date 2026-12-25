@@ -17,6 +17,7 @@
 
 ## Phase 2 — Language engine
 
+- [ ] English → Hinglish and Kashmiri → Hinglish translation; show/insert only Hinglish output
 - [ ] English, Hindi and Hinglish typing
 - [ ] Kashmiri Arabic-based, Devanagari and Roman modes
 - [ ] Kashmiri-specific Unicode characters and native-speaker-validated data
@@ -54,6 +55,7 @@
 
 ## Phase 6 — AI and translation
 
+- [ ] Local opt-in daily-typing personalization with disable/reset controls; never learn from password or sensitive fields
 - [ ] AI Writing Studio with arbitrary custom prompts
 - [ ] Grammar, rewrite, tone and smart replies
 - [ ] Natural translation and supported offline phrase packs
@@ -81,7 +83,7 @@
 - [ ] Physical-device compatibility testing
 - [ ] Security and privacy review
 - [ ] Performance profiling
-- [ ] Signed Offline and Hybrid release APKs
+- [ ] Signed single combined release APK (offline-first with optional online services)
 - [ ] Installation, provider setup and release documentation
 
 ## Non-negotiable product requirements
