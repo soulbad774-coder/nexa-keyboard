@@ -65,6 +65,8 @@ object TranslationClient {
                     .getJSONObject("message").getString("content")
             }.trim().trim('"', '\u0060')
             if (output.isBlank()) Result(error = "The provider returned an empty translation.")
+            else if (output.any { it.isLetter() && it.code > 127 })
+                Result(error = "The provider did not return Roman Hinglish. Try another model or provider.")
             else Result(text = output)
         } catch (e: Exception) {
             Result(error = "Translation failed: check internet, endpoint and provider settings.")
