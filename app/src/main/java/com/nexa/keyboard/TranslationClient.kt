@@ -57,7 +57,7 @@ object TranslationClient {
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val response = stream.bufferedReader().use { it.readText() }
             connection.disconnect()
-            if (status !in 200..299) return Result(error = "Provider error ($status). Check endpoint, model and API key.")
+            if (status !in 200..299) return Result(error = if (status == 429) "API quota or rate limit reached (429). Replace the key or check billing/usage limits in AI setup." else "Provider error ($status). Check endpoint, model and API key.")
             val json = JSONObject(response)
             val output = if (isGemini) {
                 json.getJSONArray("candidates").getJSONObject(0)
