@@ -277,7 +277,16 @@ class NexaImeService : InputMethodService() {
         val center = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
         val before = currentInputConnection?.getTextBeforeCursor(100, 0)?.toString().orEmpty()
         val hasText = before.isNotBlank() && !before.endsWith("\n") && !toolbarBreakState
-        if (hasText && !privateField) {
+        val clipAge = System.currentTimeMillis() - prefs.getLong("clipboard_last_capture_at", 0L)
+        val clip = clipboardManager.primaryClip
+        val recentText = if (!privateField && clipAge in 0..10_000L && clip != null && clip.itemCount > 0)
+            clip.getItemAt(0).coerceToText(this)?.toString()?.trim().orEmpty() else ""
+        if (recentText.isNotBlank()) {
+            suggestionViews.clear()
+            val paste = key("Paste", 14f, true) { commit(recentText); refreshKeyboard() }
+            paste.contentDescription = "Paste recently copied text"
+            center.addView(paste, LinearLayout.LayoutParams(-1, dp(36)).apply { setMargins(dp(3), 0, dp(3), 0) })
+        } else if (hasText && !privateField) {
             suggestionViews.clear()
             repeat(3) { index ->
                 val item = key("", 13f, true) {
@@ -972,6 +981,7 @@ class NexaImeService : InputMethodService() {
         }
         val value = item.coerceToText(this)?.toString()?.trim().orEmpty()
         if (value.isNotBlank()) ClipboardHistory.add(this, value)
+        if (isInputViewShown && panelMode == "keyboard" && !privateField) main.post { refreshKeyboard() }
     }
 
     private fun addClipboardPanel(root: LinearLayout) {
