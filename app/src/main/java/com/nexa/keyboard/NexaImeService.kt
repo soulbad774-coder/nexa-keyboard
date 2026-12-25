@@ -805,10 +805,13 @@ class NexaImeService : InputMethodService() {
             else -> listOf("🎀","🐻","🐰","🌷","💗","🍓")
         }
         if (category == "Import") {
-            root.addView(key("Open NEXA app to import custom images", 12f, true) {
+            root.addView(key("Import image from Gallery", 12f, true) {
                 val launch = packageManager.getLaunchIntentForPackage(packageName)
                 if (launch != null) startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }, LinearLayout.LayoutParams(-1, dp(40)))
+            if (prefs.getBoolean("custom_sticker_imported", false)) {
+                root.addView(key("Send custom PNG sticker", 13f, true) { insertCustomSticker() }, LinearLayout.LayoutParams(-1, dp(42)))
+            }
         }
         stickers.chunked(3).forEach { group ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isMotionEventSplittingEnabled = true }
@@ -846,6 +849,19 @@ class NexaImeService : InputMethodService() {
             root.addView(row)
         }
         root.addView(TextView(this).apply { text = "Preview: " + UnicodeFontMapper.convert("Nexa Keyboard Love", current); textSize = 14f; setTextColor(if (darkTheme) Color.WHITE else Color.DKGRAY) })
+    }
+
+    private fun insertCustomSticker() {
+        if (Build.VERSION.SDK_INT >= 25) {
+            try {
+                val uri = Uri.parse("content://com.nexa.keyboard.stickers/sticker/custom?file=custom.png")
+                val pkg = currentInputEditorInfo?.packageName
+                if (!pkg.isNullOrBlank()) grantUriPermission(pkg, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val info = InputContentInfo(uri, ClipDescription("NEXA custom sticker", arrayOf("image/png")), null)
+                if (currentInputConnection?.commitContent(info, InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null) == true) return
+            } catch (_: Exception) { }
+        }
+        Toast.makeText(this, "This app does not accept image stickers in this field.", Toast.LENGTH_SHORT).show()
     }
 
     private fun insertScreenshot(path: String) {
