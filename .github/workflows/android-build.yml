@@ -21,12 +21,12 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build Offline and Hybrid APKs
-        run: gradle --no-daemon assembleOfflineDebug assembleHybridDebug
-      - name: Upload APKs
+      - name: Build single combined APK
+        run: gradle --no-daemon assembleDebug
+      - name: Upload combined APK
         uses: actions/upload-artifact@v4
         with:
-          name: nexa-keyboard-apks
-          path: app/build/outputs/apk/**/*.apk
+          name: nexa-keyboard-combined-apk
+          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
