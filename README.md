@@ -54,3 +54,8 @@ For GPT/Grok/custom OpenAI-compatible services use that provider's chat-completi
 ## Privacy
 
 Basic typing remains local. Translation sends only selected text after the user enables consent and taps Translate. The API key is stored encrypted with Android Keystore. Local word learning is opt-in, stores word counts and adjacent-word frequency pairs only (not messages), and avoids password/email/URI and no-personalized-learning fields. Clear learned words at any time in app settings.
+
+
+## AI provider setup (v0.25.0)
+
+AI setup is simplified to three choices: provider, API key, and a model picker populated from the models exposed to that API key. Gemini models are loaded from Google's `models.list` API and filtered to models supporting `generateContent`; OpenAI and Grok chat model IDs are loaded from their provider model-list endpoints. API endpoints are selected internally and are no longer editable in the setup screen. Model availability and inference capacity remain controlled by each provider and account.
