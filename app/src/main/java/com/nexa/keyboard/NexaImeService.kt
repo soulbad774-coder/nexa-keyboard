@@ -1084,7 +1084,7 @@ class NexaImeService : InputMethodService() {
 
     private fun addInternalKeyboard(root: LinearLayout) {
         if (symbols) {
-            addRows(root, listOf("1234567890", "@#$%&*-+()", "!\\"':;/?"))
+            addRows(root, listOf("1234567890", "@#$%&*-+()", "!\"':;/?"))
         } else {
             addRows(root, listOf("1234567890"), true)
             addRows(root, listOf("qwertyuiop"))
