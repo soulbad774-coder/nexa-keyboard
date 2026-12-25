@@ -267,8 +267,7 @@ class MainActivity : Activity() {
                 val m = model.text.toString().trim().ifBlank { if (gemini) "gemini-2.0-flash" else "gpt-4o-mini" }
                 val defaultEndpoint = if (gemini) "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent" else "https://api.openai.com/v1/chat/completions"
                 prefs.edit().putString("ai_provider", if (gemini) "Gemini" else "OpenAI-compatible")
-                    .putString("ai_model", m).putString("ai_endpoint", endpoint.text.toString().trim().ifBlank { defaultEndpoint })
-                    .putBoolean("online_translation_consent", true).apply()
+                    .putString("ai_model", m).putString("ai_endpoint", endpoint.text.toString().trim().ifBlank { defaultEndpoint }).apply()
                 if (key.text.isNotBlank()) SecretStore.save(this, key.text.toString().trim())
                 Toast.makeText(this, "API key saved encrypted on this device", Toast.LENGTH_LONG).show()
             }.show()
