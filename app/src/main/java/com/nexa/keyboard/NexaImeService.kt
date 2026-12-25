@@ -17,6 +17,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.text.Editable
 import android.text.TextWatcher
 import android.widget.LinearLayout
@@ -99,7 +100,9 @@ class NexaImeService : InputMethodService() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(4), dp(2), dp(4), dp(5))
             setBackgroundColor(when (theme) { "Dark" -> Color.rgb(28, 31, 39); "Ocean" -> Color.rgb(205, 225, 235); "iOS" -> Color.rgb(218, 222, 232); else -> Color.rgb(218, 222, 230) })
-            layoutParams = LinearLayout.LayoutParams(-1, dp(currentHeight))
+            val width = (resources.displayMetrics.widthPixels * (prefs.getInt("keyboard_width_percent", 100).coerceIn(70, 100) / 100f)).toInt()
+            val alignment = when (prefs.getString("one_handed_mode", "Center")) { "Left" -> Gravity.LEFT or Gravity.CENTER_VERTICAL; "Right" -> Gravity.RIGHT or Gravity.CENTER_VERTICAL; else -> Gravity.CENTER }
+            layoutParams = FrameLayout.LayoutParams(width, dp(currentHeight), alignment)
         }
         val handle = TextView(this).apply {
             text = "━  Resize"; gravity = Gravity.CENTER; textSize = 11f
@@ -474,7 +477,7 @@ class NexaImeService : InputMethodService() {
         root.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
         fun render(query: String) {
             list.removeAllViews()
-            val entries = ClipboardHistory.all(this).filter { it.contains(query.trim(), ignoreCase = true) }
+            val entries = ClipboardHistory.all(this).filter { it.text.contains(query.trim(), ignoreCase = true) }
             if (entries.isEmpty()) {
                 list.addView(TextView(this).apply {
                     text = if (query.isBlank()) "No clipboard items yet. Copy text while NEXA is open." else "No matching clipboard items"
