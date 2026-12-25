@@ -1206,7 +1206,8 @@ class NexaImeService : InputMethodService() {
         }
         android.app.AlertDialog.Builder(this).setTitle("Saved screenshot")
             .setView(image).setPositiveButton("Close", null)
-            .setNeutralButton("Delete") { _, _ ->
+            .setNeutralButton("Send image") { _, _ -> insertScreenshot(path) }
+            .setNegativeButton("Delete") { _, _ ->
                 File(path).delete()
                 val prefs = getSharedPreferences("nexa_clipboard_history", MODE_PRIVATE)
                 val raw = prefs.getString("items", "[]")
