@@ -23,6 +23,7 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import java.util.concurrent.Executors
+import java.io.File
 
 class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("nexa_settings", Context.MODE_PRIVATE) }
@@ -133,6 +134,14 @@ class MainActivity : Activity() {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
             }
             startActivityForResult(picker, 9021)
+        })
+        content.addView(action("Import custom sticker image") {
+            val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "image/*"
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            }
+            startActivityForResult(picker, 9022)
         })
         content.addView(fieldLabel("Key height"))
         content.addView(sizeSeek("key_height", 28, 54, 38))
@@ -591,6 +600,18 @@ class MainActivity : Activity() {
                 Toast.makeText(this, "Gallery theme saved. Reopen NEXA Keyboard to apply it.", Toast.LENGTH_LONG).show()
             } catch (_: Exception) {
                 Toast.makeText(this, "Could not save gallery image permission.", Toast.LENGTH_LONG).show()
+            }
+        } else if (requestCode == 9022 && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            try {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val folder = File(filesDir, "sticker_packs").apply { mkdirs() }
+                val target = File(folder, "custom.png")
+                contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { output -> input.copyTo(output) } }
+                prefs.edit().putBoolean("custom_sticker_imported", target.exists()).apply()
+                Toast.makeText(this, "Custom sticker imported. Open NEXA keyboard → Emoji → Stickers → Import.", Toast.LENGTH_LONG).show()
+            } catch (_: Exception) {
+                Toast.makeText(this, "Could not import that image.", Toast.LENGTH_LONG).show()
             }
         }
     }
