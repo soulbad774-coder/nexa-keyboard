@@ -59,7 +59,12 @@ object TranslationClient {
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val response = stream.bufferedReader().use { it.readText() }
             connection.disconnect()
-            if (status !in 200..299) return Result(error = if (status == 429) "API quota or rate limit reached (429). Replace the key or check billing/usage limits in AI setup." else "Provider error ($status). Check endpoint, model and API key.")
+            if (status !in 200..299) return Result(error = when (status) {
+                401, 403 -> "Authentication failed ($status). The key may be invalid, revoked, restricted, or from a different provider than this endpoint. Match the key issuer, endpoint and model."
+                429 -> "API quota or rate limit reached (429). Check billing and usage limits in the selected provider dashboard."
+                404 -> "Endpoint or model not found (404). Check the provider URL and exact model ID."
+                else -> "Provider error ($status). Check endpoint, model and API key."
+            })
             val json = JSONObject(response)
             val output = if (isGemini) {
                 json.getJSONArray("candidates").getJSONObject(0)
@@ -116,7 +121,12 @@ fun write(context: Context, instruction: String, source: String): TranslationCli
         val stream = if (status in 200..299) connection.inputStream else connection.errorStream
         val response = stream.bufferedReader().use { it.readText() }
         connection.disconnect()
-        if (status !in 200..299) TranslationClient.Result(error = if (status == 429) "AI rate limit reached (429). Check provider usage or billing." else "Provider error ($status). Check endpoint, model and API key.")
+        if (status !in 200..299) TranslationClient.Result(error = when (status) {
+            401, 403 -> "Authentication failed ($status). The key may be invalid, revoked, restricted, or issued by another provider. Match key issuer, endpoint and model."
+            429 -> "AI rate limit reached (429). Check provider usage and billing."
+            404 -> "Endpoint or model not found (404). Check the provider URL and model ID."
+            else -> "Provider error ($status). Check endpoint, model and API key."
+        })
         else {
             val json = JSONObject(response)
             val output = if (isGemini) json.getJSONArray("candidates").getJSONObject(0)
@@ -184,7 +194,7 @@ fun testProvider(
                     ?: json.optString("message").takeIf { it.isNotBlank() }
             } catch (_: Exception) { null }
             TranslationClient.Result(error = when (status) {
-                401, 403 -> "Authentication failed ($status). Check the API key and provider permissions."
+                401, 403 -> "Authentication failed ($status). The key may be invalid, revoked, restricted, or from a different provider than this endpoint. Example: an xAI key must use api.x.ai; an OpenAI key must use api.openai.com. Check the key issuer, endpoint and account permissions."
                 404 -> "Endpoint or model not found (404). Check the URL and model name."
                 429 -> "Rate limit or quota reached (429). Check provider usage and billing."
                 else -> "Provider returned HTTP $status" + (detail?.let { ": " + it.take(220) } ?: ". Check endpoint, model and key.")
