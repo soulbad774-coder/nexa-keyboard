@@ -8,6 +8,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.inputmethod.InputMethodManager
 import android.widget.ArrayAdapter
+import android.widget.AdapterView
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -99,6 +100,18 @@ class MainActivity : Activity() {
         content.addView(endpoint)
         val model = editField("Model name", "gemini-2.0-flash")
         model.setText(prefs.getString("ai_model", "gemini-2.0-flash"))
+        provider.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+            override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                if (position == 0) {
+                    endpoint.setText("https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent")
+                    model.setText("gemini-2.0-flash")
+                } else {
+                    endpoint.setText("https://api.openai.com/v1/chat/completions")
+                    model.setText("gpt-4o-mini")
+                }
+            }
+        }
         content.addView(model)
         val apiKey = EditText(this).apply {
             hint = "API key (stored encrypted on this device)"
@@ -114,6 +127,10 @@ class MainActivity : Activity() {
             setOnCheckedChangeListener { _, checked ->
                 prefs.edit().putBoolean("online_translation_consent", checked).apply()
             }
+        })
+        content.addView(action("Clear saved API key") {
+            SecretStore.save(this, "")
+            Toast.makeText(this, "Saved API key cleared", Toast.LENGTH_SHORT).show()
         })
         content.addView(action("Save provider settings") {
             val selected = provider.selectedItemPosition == 0
