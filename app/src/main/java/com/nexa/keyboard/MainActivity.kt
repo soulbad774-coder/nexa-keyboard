@@ -533,12 +533,20 @@ class MainActivity : Activity() {
         fun selectedProvider(): String = when (provider.selectedItemPosition) {
             1 -> "OpenAI"; 2 -> "OpenRouter"; 3 -> "Groq"; 4 -> "Custom OpenAI-compatible"; 5 -> "Grok"; else -> "Gemini"
         }
+        fun defaultEndpointFor(providerName: String): String = when (providerName) {
+            "Gemini" -> "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+            "OpenAI" -> "https://api.openai.com/v1/chat/completions"
+            "OpenRouter" -> "https://openrouter.ai/api/v1/chat/completions"
+            "Groq" -> "https://api.groq.com/openai/v1/chat/completions"
+            "Grok" -> "https://api.x.ai/v1/chat/completions"
+            else -> ""
+        }
         val test = Button(this).apply {
             text = "Test API Key"; isAllCaps = false
             setOnClickListener {
                 val providerName = selectedProvider()
                 val apiKey = key.text.toString().trim().ifBlank { AiConfigStore.read(this@MainActivity).apiKey }
-                val endpointValue = AiConfigStore.normalizeEndpoint(endpoint.text.toString())
+                val endpointValue = AiConfigStore.normalizeEndpoint(endpoint.text.toString().ifBlank { defaultEndpointFor(providerName) })
                 val modelValue = model.selectedItem?.toString().orEmpty().ifBlank {
                     when (providerName) { "Gemini" -> "gemini-2.0-flash"; "Groq" -> "llama-3.3-70b-versatile"; "OpenRouter" -> "openai/gpt-4o-mini"; "Grok" -> "grok-2-latest"; else -> "gpt-4o-mini" }
                 }
@@ -562,7 +570,7 @@ class MainActivity : Activity() {
                 val apiKey = key.text.toString().trim().ifBlank { SecretStore.read(this@MainActivity).orEmpty() }
                 isEnabled = false; status.text = "Loading models from $providerName…"
                 Thread {
-                    val result = fetchAvailableModels(providerName, apiKey, endpoint.text.toString())
+                    val result = fetchAvailableModels(providerName, apiKey, endpoint.text.toString().ifBlank { defaultEndpointFor(providerName) })
                     Handler(Looper.getMainLooper()).post {
                         if (result.error == null) {
                             val previous = model.selectedItem?.toString() ?: savedModel
