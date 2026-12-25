@@ -180,29 +180,13 @@ class NexaImeService : InputMethodService() {
             }
         }
         root.addView(handle, LinearLayout.LayoutParams(-1, dp(12)))
-        val toolbar = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
-        val actions = (prefs.getString("toolbar_actions", "emoji,clipboard,translate,ai,settings") ?: "").split(",").filter { it in setOf("emoji","clipboard","translate","ai","settings") }
-        actions.forEach { actionId ->
-            val label = when (actionId) { "emoji" -> "☺"; "clipboard" -> "▤"; "translate" -> "文"; "ai" -> "AI"; else -> "⚙" }
-            toolbar.addView(key(label, 17f, false) {
-                when (actionId) {
-                    "emoji" -> { emojiMode = true; clipboardMode = false; panelMode = "keyboard"; refreshKeyboard() }
-                    "clipboard" -> { clipboardMode = true; emojiMode = false; panelMode = "keyboard"; refreshKeyboard() }
-                    "translate" -> translateSelection()
-                    "ai" -> showAiPanel()
-                    "settings" -> showQuickSettings()
-                }
-            }, LinearLayout.LayoutParams(0, dp(prefs.getInt("toolbar_height", 38).coerceIn(28, 48)), 1f).apply { setMargins(dp(keyGap), 0, dp(keyGap), 0) })
-        }
-        if (actions.isEmpty()) toolbar.addView(TextView(this).apply { text = ""; minHeight = dp(2) })
-        root.addView(toolbar)
+        addUnifiedTopStrip(root)
         if (panelMode == "hub") { addInlineHubPanel(root); return root }
         if (panelMode == "settings") { addInlineSettingsPanel(root); return root }
         if (panelMode == "ai") { addInlineAiPanel(root); return root }
         if (panelMode == "ai_setup") { addInlineAiSetupPanel(root); return root }
         if (emojiMode) { addEmojiPanel(root); return root }
         if (clipboardMode) { addClipboardPanel(root); return root }
-        addSuggestionRow(root)
 
         val inputClass = currentInputEditorInfo?.inputType?.and(InputType.TYPE_MASK_CLASS) ?: InputType.TYPE_CLASS_TEXT
         when {
@@ -221,32 +205,113 @@ class NexaImeService : InputMethodService() {
         return root
     }
 
-    private fun addSuggestionRow(root: LinearLayout) {
-        val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
-        suggestionViews.clear()
-        repeat(3) { index ->
-            val item = key("", 13f, true) {
-                val word = suggestionViews.getOrNull(index)?.text?.toString().orEmpty()
-                if (word.isNotBlank()) {
-                    val before = currentInputConnection?.getTextBeforeCursor(80, 0)?.toString().orEmpty()
-                    val prefix = Regex("[A-Za-z']+$").find(before)?.value
-                    if (prefix != null) currentInputConnection?.deleteSurroundingText(prefix.length, 0)
-                    commit("$word ")
+    private fun addUnifiedTopStrip(root: LinearLayout) {
+        val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; orientation = LinearLayout.HORIZONTAL }
+        val hub = key("▦", 20f, true) { panelMode = "hub"; refreshKeyboard() }
+        hub.contentDescription = "NEXA tools"
+        hub.setOnLongClickListener { startToolDrag(hub, "hub"); true }
+        hub.setOnDragListener { _, event ->
+            if (event.action == android.view.DragEvent.ACTION_DRAG_STARTED) event.clipDescription?.hasMimeType("text/plain") == true
+            else if (event.action == android.view.DragEvent.ACTION_DROP) {
+                val id = event.clipData.getItemAt(0).text?.toString().orEmpty()
+                val current = pinnedTools()
+                current.remove(id)
+                savePinnedTools(current)
+                refreshKeyboard()
+                true
+            } else true
+        }
+        row.addView(hub, LinearLayout.LayoutParams(dp(38), dp(36)).apply { setMargins(dp(2), dp(1), dp(4), dp(1)) })
+
+        val center = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
+        val before = currentInputConnection?.getTextBeforeCursor(100, 0)?.toString().orEmpty()
+        val hasText = before.isNotBlank()
+        if (hasText && !privateField) {
+            suggestionViews.clear()
+            repeat(3) { index ->
+                val item = key("", 13f, true) {
+                    val word = suggestionViews.getOrNull(index)?.text?.toString().orEmpty()
+                    if (word.isNotBlank()) {
+                        val prefix = Regex("[A-Za-z']+$").find(currentInputConnection?.getTextBeforeCursor(80, 0)?.toString().orEmpty())?.value
+                        if (!prefix.isNullOrBlank()) currentInputConnection?.deleteSurroundingText(prefix.length, 0)
+                        commit("$word ")
+                    }
                 }
+                suggestionViews.add(item)
+                center.addView(item, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
             }
-            suggestionViews.add(item)
-            row.addView(item, LinearLayout.LayoutParams(0, dp(34), 1f).apply { setMargins(dp(keyGap), dp(2), dp(keyGap), dp(2)) })
+            updateSuggestions()
+        } else {
+            suggestionViews.clear()
+            val pinned = pinnedTools()
+            pinned.forEachIndexed { index, id ->
+                val item = key(toolGlyph(id), 17f, true) { openTool(id) }
+                item.contentDescription = id
+                item.setOnLongClickListener { startToolDrag(item, id) }
+                item.setOnDragListener { _, event -> handleShortcutDrop(event, index) }
+                center.addView(item, LinearLayout.LayoutParams(0, dp(36), 1f).apply { setMargins(dp(1), 0, dp(1), 0) })
+            }
+            center.setOnDragListener { _, event -> handleShortcutDrop(event, pinned.size) }
         }
-        val hub = TextView(this).apply {
-            text = "▦"; textSize = 19f; gravity = Gravity.CENTER
-            setTextColor(if (darkTheme) Color.WHITE else Color.rgb(35, 42, 55))
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(if (darkTheme) Color.rgb(66,72,84) else Color.rgb(188,199,215)) }
-            contentDescription = "NEXA tools and features"
-            setOnClickListener { panelMode = "hub"; refreshKeyboard() }
+        row.addView(center, LinearLayout.LayoutParams(0, dp(38), 1f))
+        val mic = key("🎙", 15f, true) {
+            Toast.makeText(this, "Voice typing is not enabled yet.", Toast.LENGTH_SHORT).show()
         }
-        row.addView(hub, LinearLayout.LayoutParams(dp(36), dp(34)).apply { setMargins(dp(3), dp(2), dp(3), dp(2)) })
+        mic.contentDescription = "Voice typing"
+        row.addView(mic, LinearLayout.LayoutParams(dp(38), dp(36)).apply { setMargins(dp(3), dp(1), dp(1), dp(1)) })
         root.addView(row)
-        updateSuggestions()
+    }
+
+    private fun pinnedTools(): MutableList<String> {
+        val allowed = setOf("emoji", "clipboard", "translate", "ai", "settings")
+        return (prefs.getString("toolbar_actions", "emoji,clipboard,translate,ai,settings") ?: "")
+            .split(",").filter { it in allowed }.distinct().toMutableList()
+    }
+
+    private fun savePinnedTools(items: List<String>) {
+        prefs.edit().putString("toolbar_actions", items.distinct().joinToString(",")).apply()
+    }
+
+    private fun toolGlyph(id: String): String = when (id) {
+        "emoji" -> "☺"
+        "clipboard" -> "▤"
+        "translate" -> "文"
+        "ai" -> "AI"
+        "settings" -> "⚙"
+        else -> "•"
+    }
+
+    private fun openTool(id: String) {
+        when (id) {
+            "emoji" -> { emojiMode = true; clipboardMode = false; panelMode = "keyboard"; refreshKeyboard() }
+            "clipboard" -> { clipboardMode = true; emojiMode = false; panelMode = "keyboard"; refreshKeyboard() }
+            "translate" -> translateSelection()
+            "ai" -> showAiPanel()
+            "settings" -> showQuickSettings()
+        }
+    }
+
+    private fun startToolDrag(view: View, id: String): Boolean {
+        val clip = android.content.ClipData.newPlainText("nexa_tool", id)
+        return view.startDragAndDrop(clip, View.DragShadowBuilder(view), id, 0)
+    }
+
+    private fun handleShortcutDrop(event: android.view.DragEvent, targetIndex: Int): Boolean {
+        when (event.action) {
+            android.view.DragEvent.ACTION_DRAG_STARTED ->
+                return event.clipDescription?.hasMimeType("text/plain") == true
+            android.view.DragEvent.ACTION_DROP -> {
+                val id = event.clipData.getItemAt(0).text?.toString().orEmpty()
+                if (id !in setOf("emoji", "clipboard", "translate", "ai", "settings")) return false
+                val items = pinnedTools()
+                items.remove(id)
+                items.add(targetIndex.coerceIn(0, items.size), id)
+                savePinnedTools(items)
+                refreshKeyboard()
+                return true
+            }
+        }
+        return true
     }
 
     private fun addRows(root: LinearLayout, rows: List<String>, numeric: Boolean = false) {
