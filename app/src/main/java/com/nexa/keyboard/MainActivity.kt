@@ -379,7 +379,8 @@ class MainActivity : Activity() {
             text = "Working in source: offline basic typing, local suggestions and basic autocorrect, personal dictionary, emoji search, searchable/pinnable clipboard history with expiry, adjustable keyboard/key dimensions, one-handed left/center/right alignment, cursor controls, themes, encrypted provider key storage and AI Writing Studio actions. Still in development: bundled offline English/Kashmiri translation, downloadable language packs, standards-compliant multilingual layouts, advanced swipe prediction, voice typing and floating keyboard."
             textSize = 14f; setTextColor(0xFF687080.toInt()); setPadding(0, dp(4), 0, dp(14))
         })
-        setContentView(ScrollView(this).apply { addView(content) })
+        styleAesthetic(content)
+        setContentView(ScrollView(this).apply { setBackgroundColor(0xFFF5F4FA.toInt()); addView(content) })
         if (intent.getStringExtra("open_section") == "ai") showAiWritingStudio()
     }
 
@@ -452,7 +453,8 @@ class MainActivity : Activity() {
                 }
             }
         })
-        val scroll = ScrollView(this).apply { addView(panel) }
+        styleAesthetic(panel)
+        val scroll = ScrollView(this).apply { setBackgroundColor(0xFFF7F5FC.toInt()); addView(panel) }
         val dialog = android.app.AlertDialog.Builder(this).setTitle("NEXA AI Writing Studio")
             .setView(scroll).setNegativeButton("Close", null)
             .setNeutralButton("Copy & return", null).setPositiveButton("Generate", null).create()
@@ -566,6 +568,7 @@ class MainActivity : Activity() {
         panel.addView(paste)
         panel.addView(test)
         panel.addView(status)
+        styleAesthetic(panel)
         android.app.AlertDialog.Builder(this).setTitle("NEXA AI Setup").setView(panel)
             .setNegativeButton("Cancel", null)
             .setNeutralButton("Clear Key") { _, _ ->
@@ -633,19 +636,83 @@ class MainActivity : Activity() {
     }
 
     private fun section(title: String) = TextView(this).apply {
-        text = title; textSize = 17f; typeface = android.graphics.Typeface.DEFAULT_BOLD
-        setTextColor(0xFF202532.toInt()); setPadding(0, dp(20), 0, dp(8))
+        text = title; textSize = 15f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+        setTextColor(0xFF5141A8.toInt()); setPadding(dp(12), dp(14), dp(12), dp(10))
+        background = rounded(0xFFECE8FA.toInt(), 16)
     }
     private fun fieldLabel(label: String) = TextView(this).apply {
-        text = label; textSize = 13f; setTextColor(0xFF596273.toInt()); setPadding(0, dp(8), 0, dp(4))
+        text = label; textSize = 12f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+        setTextColor(0xFF77718B.toInt()); setPadding(dp(3), dp(10), 0, dp(5))
     }
     private fun editField(label: String, hintText: String) = EditText(this).apply {
         hint = hintText; textSize = 14f; setSingleLine(true)
-        setPadding(dp(12), dp(10), dp(12), dp(10)); setBackgroundColor(0xFFFFFFFF.toInt())
-        contentDescription = label
+        setPadding(dp(14), dp(12), dp(14), dp(12)); background = rounded(0xFFFFFFFF.toInt(), 15, 0xFFE6E1F0.toInt())
+        setTextColor(0xFF29243A.toInt()); contentDescription = label
     }
     private fun action(label: String, click: () -> Unit) = Button(this).apply {
-        text = label; isAllCaps = false; textSize = 15f
+        text = label; isAllCaps = false; textSize = 14f
+        setTextColor(0xFFFFFFFF.toInt()); typeface = android.graphics.Typeface.DEFAULT_BOLD
+        minHeight = dp(50); elevation = dp(2).toFloat()
+        background = rounded(0xFF7160C8.toInt(), 16)
+        setPadding(dp(16), dp(10), dp(16), dp(10))
         setOnClickListener { click() }
+    }
+
+    private fun rounded(color: Int, radius: Int, stroke: Int? = null): android.graphics.drawable.GradientDrawable =
+        android.graphics.drawable.GradientDrawable().apply {
+            setColor(color); cornerRadius = dp(radius).toFloat()
+            if (stroke != null) setStroke(dp(1), stroke)
+        }
+
+    private fun styleAesthetic(root: android.view.ViewGroup) {
+        root.setPadding(dp(20), dp(22), dp(20), dp(28))
+        root.background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            intArrayOf(0xFFF8F6FD.toInt(), 0xFFF0EDF8.toInt(), 0xFFF9F7FC.toInt())
+        ).apply { cornerRadius = dp(22).toFloat() }
+        fun style(view: android.view.View) {
+            when (view) {
+                is Button -> {
+                    view.isAllCaps = false; view.textSize = 14f
+                    view.setTextColor(0xFFFFFFFF.toInt())
+                    view.typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    view.minHeight = dp(48)
+                    view.background = rounded(0xFF7160C8.toInt(), 15)
+                    view.elevation = dp(2).toFloat()
+                }
+                is EditText -> {
+                    view.textSize = 14f; view.setTextColor(0xFF29243A.toInt())
+                    view.setPadding(dp(13), dp(11), dp(13), dp(11))
+                    view.background = rounded(0xFFFFFFFF.toInt(), 14, 0xFFE4DFEF.toInt())
+                }
+                is Spinner -> {
+                    view.background = rounded(0xFFFFFFFF.toInt(), 13, 0xFFE4DFEF.toInt())
+                    view.setPadding(dp(10), dp(5), dp(10), dp(5))
+                }
+                is Switch -> {
+                    view.textSize = 14f; view.setTextColor(0xFF38334A.toInt())
+                    view.setPadding(dp(4), dp(8), dp(4), dp(8))
+                    val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf(-android.R.attr.state_checked))
+                    view.thumbTintList = android.content.res.ColorStateList(states, intArrayOf(0xFF7160C8.toInt(), 0xFFE2DEEA.toInt()))
+                    view.trackTintList = android.content.res.ColorStateList(states, intArrayOf(0x557160C8, 0xFFDAD6E3.toInt()))
+                }
+                is SeekBar -> {
+                    view.progressTintList = android.content.res.ColorStateList.valueOf(0xFF7867CF.toInt())
+                    view.thumbTintList = android.content.res.ColorStateList.valueOf(0xFF6654BE.toInt())
+                }
+                is TextView -> if (view.textSize < 14f) view.setTextColor(0xFF777187.toInt())
+            }
+            if (view is android.view.ViewGroup) {
+                for (i in 0 until view.childCount) style(view.getChildAt(i))
+            }
+        }
+        style(root)
+        if (root.childCount > 0) {
+            (root.getChildAt(0) as? TextView)?.apply {
+                textSize = 32f; setTextColor(0xFF30284B.toInt())
+                typeface = android.graphics.Typeface.create("sans-serif-rounded", android.graphics.Typeface.BOLD)
+                setPadding(dp(2), dp(4), 0, dp(2))
+            }
+        }
     }
 }
