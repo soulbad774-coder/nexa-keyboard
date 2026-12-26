@@ -1113,6 +1113,8 @@ class NexaImeService : InputMethodService() {
             }, null
         )
         if (label == "?123" || label == "ABC" || label in listOf("Go", "Next", "Done", "↵", "➤", "⌕")) setTextColor(Color.WHITE)
+        elevation = dp(if (special) 1 else 2).toFloat()
+        translationZ = dp(1).toFloat()
         isClickable = true
         isFocusable = false
         isLongClickable = false
