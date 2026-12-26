@@ -674,37 +674,43 @@ class MainActivity : Activity() {
             when (view) {
                 is Button -> {
                     view.isAllCaps = false; view.textSize = 14f
-                    view.setTextColor(0xFFFFFFFF.toInt())
-                    view.typeface = android.graphics.Typeface.DEFAULT_BOLD
-                    view.minHeight = dp(48)
-                    view.background = rounded(0xFF7160C8.toInt(), 15)
-                    view.elevation = dp(2).toFloat()
+                    view.setTextColor(0xFF59477D.toInt())
+                    view.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                    view.minHeight = dp(49)
+                    val fill = android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                        intArrayOf(0xFFEDE5FF.toInt(), 0xFFFFE9F3.toInt())
+                    ).apply { cornerRadius = dp(17).toFloat(); setStroke(dp(1), 0xFFE5D8F4.toInt()) }
+                    view.background = android.graphics.drawable.RippleDrawable(
+                        android.content.res.ColorStateList.valueOf(0x449275D8), fill, rounded(0xFFFFFFFF.toInt(), 17)
+                    )
+                    view.elevation = dp(3).toFloat()
+                    view.setPadding(dp(16), dp(10), dp(16), dp(10))
                 }
                 is EditText -> {
                     view.textSize = 14f; view.setTextColor(0xFF29243A.toInt())
-                    view.setPadding(dp(13), dp(11), dp(13), dp(11))
-                    view.background = rounded(0xFFFFFFFF.toInt(), 14, 0xFFE4DFEF.toInt())
+                    view.setHintTextColor(0xFFAAA2B8.toInt())
+                    view.setPadding(dp(14), dp(12), dp(14), dp(12))
+                    view.background = rounded(0xFFFEFDFF.toInt(), 15, 0xFFE5DDF0.toInt())
                 }
                 is Spinner -> {
-                    view.background = rounded(0xFFFFFFFF.toInt(), 13, 0xFFE4DFEF.toInt())
-                    view.setPadding(dp(10), dp(5), dp(10), dp(5))
+                    view.background = rounded(0xFFFEFDFF.toInt(), 14, 0xFFE5DDF0.toInt())
+                    view.setPadding(dp(12), dp(6), dp(12), dp(6))
                 }
                 is Switch -> {
                     view.textSize = 14f; view.setTextColor(0xFF38334A.toInt())
-                    view.setPadding(dp(4), dp(8), dp(4), dp(8))
+                    view.setPadding(dp(5), dp(9), dp(5), dp(9))
                     val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf(-android.R.attr.state_checked))
-                    view.thumbTintList = android.content.res.ColorStateList(states, intArrayOf(0xFF7160C8.toInt(), 0xFFE2DEEA.toInt()))
-                    view.trackTintList = android.content.res.ColorStateList(states, intArrayOf(0x557160C8, 0xFFDAD6E3.toInt()))
+                    view.thumbTintList = android.content.res.ColorStateList(states, intArrayOf(0xFF9879D7.toInt(), 0xFFE2DEEA.toInt()))
+                    view.trackTintList = android.content.res.ColorStateList(states, intArrayOf(0x669879D7, 0xFFDAD6E3.toInt()))
                 }
                 is SeekBar -> {
-                    view.progressTintList = android.content.res.ColorStateList.valueOf(0xFF7867CF.toInt())
-                    view.thumbTintList = android.content.res.ColorStateList.valueOf(0xFF6654BE.toInt())
+                    view.progressTintList = android.content.res.ColorStateList.valueOf(0xFF9879D7.toInt())
+                    view.thumbTintList = android.content.res.ColorStateList.valueOf(0xFF7657BE.toInt())
                 }
-                is TextView -> if (view.textSize < 14f) view.setTextColor(0xFF777187.toInt())
+                is TextView -> if (view.textSize < 14f) view.setTextColor(0xFF81788F.toInt())
             }
-            if (view is android.view.ViewGroup) {
-                for (i in 0 until view.childCount) style(view.getChildAt(i))
-            }
+            if (view is android.view.ViewGroup) for (i in 0 until view.childCount) style(view.getChildAt(i))
         }
         style(root)
         if (root.childCount > 0) {
